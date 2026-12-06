@@ -359,7 +359,7 @@ class DictionaryDetectorConfig(StrictModel):
     # noun, "Mark" and not "mark".
     require_capital: bool = True
     # A PERSON is reported only as a run of at least this many adjacent
-    # dictionary words ("<PERSON_150>"): a lone given name or surname is too
+    # dictionary words ("Petar Jovic"): a lone given name or surname is too
     # often an ordinary word. A multi-word entry counts all its words.
     person_min_words: int = Field(default=2, ge=1)
 
