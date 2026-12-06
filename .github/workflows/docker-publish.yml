@@ -3,6 +3,8 @@ name: Publish Docker image
 on:
   release:
     types: [published]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -43,12 +45,14 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: |
-            ghcr.io/crp4222/privaite
-            ${{ env.HAS_DOCKERHUB == 'true' && 'docker.io/crp4222/privaite' || '' }}
+            ghcr.io/${{ github.repository_owner }}/privaite
+            ${{ env.HAS_DOCKERHUB == 'true' && format('docker.io/{0}/privaite', github.repository_owner) || '' }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ github.event_name == 'release' }}
+            type=ref,event=branch
+            type=sha
 
       # The unit tests replace litellm or the router, so a dependency the image
       # resolves can break the request path with every test green: the 0.7.3 to
@@ -70,7 +74,8 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          # arm64 builds under QEMU take much longer: releases only.
+          platforms: ${{ github.event_name == 'release' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -83,6 +88,6 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: crp4222/privaite
+          repository: ${{ github.repository_owner }}/privaite
           short-description: Self-hosted LLM proxy that redacts PII before prompts leave your machine, tool calls included
           readme-filepath: ./README.md
