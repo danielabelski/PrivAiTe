@@ -182,6 +182,9 @@ carries any payload other than fully-held-back content.
   download (`raw.githubusercontent.com/.../vX.Y.Z/config/...`): on `main` or on
   an older tag, a pip user gets a config that is not the one of the version
   they installed. `tests/test_docs.py` fails on all three.
+- `README.ru.md` is the Russian copy of `README.md` in this fork: change both in
+  the same commit. `tests/test_docs.py` checks they keep the same sections and
+  the same code blocks.
 - Docs: `python scripts/gen_llms_full.py` after ANY documentation change
   (`--check` fails when stale). `llms-full.txt` is a concatenation and went
   stale for three releases once; `llms.txt` and `docs/llms.txt` are the same

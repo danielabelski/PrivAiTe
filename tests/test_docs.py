@@ -201,3 +201,14 @@ def test_docs_announce_the_shipped_onnx_variant() -> None:
     assert f"`onnx_variant` defaults to `{default}`" in configuration
     assert "`q4f16`" in configuration
     assert f"`{default}` (default)" in detection
+
+
+def test_the_russian_readme_keeps_the_english_sections_and_code_blocks():
+    """README.ru.md is a translation kept in step with README.md."""
+    import re
+
+    en = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    ru = (REPO_ROOT / "README.ru.md").read_text(encoding="utf-8")
+    assert len(re.findall(r"^## ", ru, re.M)) == len(re.findall(r"^## ", en, re.M))
+    blocks = re.compile(r"```[a-z]*\n.*?\n```", re.S)
+    assert blocks.findall(ru) == blocks.findall(en)
