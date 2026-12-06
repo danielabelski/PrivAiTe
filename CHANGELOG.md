@@ -16,9 +16,27 @@ All notable changes to this project are documented here. The format follows
 - `pii.detectors.presidio.russian_names` (off by default): Russian given
   names, surnames and patronymics in every case form, from pymorphy3's
   dictionary. pymorphy3 and its Russian dictionary are new dependencies.
-- Secret rules for DigitalOcean, SendGrid, Slack app, Yandex Cloud (IAM, OAuth,
-  API key), Tavily, Groq and NVIDIA keys, AWS ASIA/ABIA/ACCA key ids, and
-  `passphrase` fields.
+
+## [0.8.4] - 2026-12-06
+
+### Added
+- More provider key formats recognized whatever the field: DigitalOcean,
+  SendGrid, Slack app tokens, Yandex Cloud (API key, IAM, OAuth), Tavily, Groq,
+  NVIDIA and AWS temporary key ids, and `passphrase` as a credential field. The
+  `light` preset forwarded all of them whole. By @danielabelski, from his fork.
+
+### Fixed
+- The credential rules reported code and references as secrets: `password =
+  None`, `def login(user, password=None):`, `api_key: "${OPENAI_API_KEY}"`,
+  `password = os.environ["DB_PASSWORD"]`. With `SECRET: redact`, an agent read
+  `password = [SECRET]` in place of its own source and could write it back. A
+  reference, a constant, a type, an expression and an argument forwarded under
+  its own name are now left alone; literal values, weak passwords included,
+  are reported as before. On CredData (held-out side, 4,902 windows of real
+  code) the rules alone report 89 fewer spans and lose no labeled credential.
+  @danielabelski's fork is where an agent writing a redacted value back into
+  its files was first described; what that costs, and the `placeholder`
+  alternative, is now in the [gateway notes](docs/gateway.md#known-behaviors-from-live-validation).
 
 ## [0.8.3] - 2026-11-22
 

@@ -104,7 +104,7 @@ Neither is perfect alone:
 | `minilm` (opt-in) | Presidio + PrivAiTe MiniLM on CPU | **82.9%** | 83.5% | 88 ms | yes, weaker in code (below) |
 | `ultrafast` (opt-in) | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 82.7% | **85.4%** | **17 ms** | yes, weaker in code (below) |
 
-\*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/crp4222/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
+\*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/crp4222/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
 
 **`onnx`** combines contextual recognition with structured rules. **`light`** uses Presidio and the same structured-secret rules; it has no contextual Privacy Filter model, and needs no model download beyond the spaCy language models. It misses names that no cue introduces when the text is not in the first configured language: `privaite verify --preset light` reports the English name of its own demo as leaked.
 
@@ -195,6 +195,16 @@ such as `OPENAI_API_KEY` and `DB_PASSWORD`, case-insensitively. They also
 recognize passwords in `scheme://user:password@host` and plaintext
 `Authorization: Bearer ...` headers.
 
+Since 0.8.4, what only stands for the credential is left alone: a reference
+(`${DB_PASSWORD}`, `$DB_PASSWORD`, `{{ db_password }}`, `<your-password>`), a
+constant or a type (`None`, `null`, `password: str`), code that produces the
+value (`os.environ[...]`, `getpass.getpass()`, `settings.api_key`) and an
+argument forwarded under its own name (`password=password,`). Before,
+`password = None` reached the provider as `password = [SECRET]`, and an agent
+could write that back into the file. A literal is still reported, weak ones
+included (`password=changeme`), and so is a literal next to a reference
+(`"${PREFIX}hunter2"`).
+
 Since 0.7.2, three more shapes are covered, because the model missed them on
 some `.env` files:
 
@@ -216,6 +226,13 @@ some `.env` files:
   `glpat-`, Slack `xox?-`, AWS access key ids (`AKIA`), Google API keys
   (`AIza`) and Hugging Face `hf_`. Prefix and length are both required, so
   `sk-` on its own or `hf_hub_download` is not a key.
+
+Since 0.8.4, more of those formats: DigitalOcean (`dop_v1_`, `doo_v1_`,
+`dor_v1_`), SendGrid (`SG.`), Slack app tokens (`xapp-`), Yandex Cloud API
+keys, IAM and OAuth tokens (`AQVN`, `t1.`, `y0_`), Tavily (`tvly-`), Groq
+(`gsk_`), NVIDIA (`nvapi-`) and the other AWS key id prefixes (`ASIA`, `ABIA`,
+`ACCA`). `passphrase` joins the assignment names. The `light` preset let all of
+these through whole.
 
 Since 0.8.1, three formats are recognized by their shape alone, after a run on
 real code showed the presets without the Privacy Filter missing them entirely:

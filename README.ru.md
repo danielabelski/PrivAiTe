@@ -21,7 +21,7 @@ ADMIN_EMAIL=<EMAIL_ADDRESS_1>
 
 ## Об этом форке
 
-Это [danielabelski/PrivAiTe](https://github.com/danielabelski/PrivAiTe), форк [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe). Форк смещает фокус на языки, с которыми мы работаем, — сначала английский, русский и сербский, затем языки стран, где действуют GDPR и российский 152-ФЗ, — и на низкую задержку для агентских CLI. Это более узкая цель, чем у оригинала, поэтому изменения остаются здесь и не отправляются в основной проект. Всё добавленное включается явно: без новых настроек форк ведёт себя как оригинал 0.8.3.
+Это [danielabelski/PrivAiTe](https://github.com/danielabelski/PrivAiTe), форк [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe). Форк смещает фокус на языки, с которыми мы работаем, — сначала английский, русский и сербский, затем языки стран, где действуют GDPR и российский 152-ФЗ, — и на низкую задержку для агентских CLI. Это более узкая цель, чем у оригинала, поэтому изменения остаются здесь и не отправляются в основной проект. Всё добавленное включается явно: без новых настроек форк ведёт себя как оригинал 0.8.4.
 
 - **Больше форматов секретов.** Ключи DigitalOcean, SendGrid, Slack app, Yandex Cloud (IAM, OAuth, API-ключ), Tavily, Groq и NVIDIA, временные ключи AWS и поля `passphrase` — каждый формат распознаётся по префиксу и длине.
 - **Русские имена во всех падежах** (`pii.detectors.presidio.russian_names`) по словарю pymorphy3: имена, фамилии и отчества, которые модели пропускают в косвенных падежах.
@@ -35,7 +35,7 @@ ADMIN_EMAIL=<EMAIL_ADDRESS_1>
 
 ```bash
 docker run --rm \
-  ghcr.io/crp4222/privaite:0.8.3 \
+  ghcr.io/crp4222/privaite:0.8.4 \
   python -m privaite verify
 ```
 
@@ -57,18 +57,18 @@ RESULT: PASSED, every planted value was replaced before the request left.
 docker run -d -p 8400:8400 \
   -e PRIVAITE_API_KEYS=change-me \
   -e OPENAI_API_KEY=sk-... \
-  ghcr.io/crp4222/privaite:0.8.3
+  ghcr.io/crp4222/privaite:0.8.4
 ```
 
 **pip:** тот же прокси с тем же конфигом из поставки, он открывает модели `gpt-4o-mini` и `gpt-4o`.
 ```bash
-python -m pip install --upgrade "privaite>=0.8.3"
+python -m pip install --upgrade "privaite>=0.8.4"
 python -m spacy download en_core_web_lg && python -m spacy download fr_core_news_md
-curl -fsSLO https://raw.githubusercontent.com/crp4222/PrivAiTe/v0.8.3/config/privaite.openai.yaml
+curl -fsSLO https://raw.githubusercontent.com/crp4222/PrivAiTe/v0.8.4/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
-**Подключение:** направьте любой OpenAI-совместимый клиент на `http://localhost:8400/v1` с ключом `change-me` (из Open WebUI в Docker: `http://host.docker.internal:8400/v1`). Для Ollama, Azure или другого провайдера [напишите свой конфиг](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md) и [подключите его в Docker](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#docker-with-a-custom-config). Образ есть и на Docker Hub как `crp4222/privaite:0.8.3`, примеры клиентов — в [`examples/`](https://github.com/crp4222/PrivAiTe/tree/main/examples/).
+**Подключение:** направьте любой OpenAI-совместимый клиент на `http://localhost:8400/v1` с ключом `change-me` (из Open WebUI в Docker: `http://host.docker.internal:8400/v1`). Для Ollama, Azure или другого провайдера [напишите свой конфиг](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md) и [подключите его в Docker](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#docker-with-a-custom-config). Образ есть и на Docker Hub как `crp4222/privaite:0.8.4`, примеры клиентов — в [`examples/`](https://github.com/crp4222/PrivAiTe/tree/main/examples/).
 
 ## Claude Code и Codex
 
@@ -106,7 +106,7 @@ gateway:
 
 Макросреднее по 3 корпусам [privaite-bench](https://github.com/crp4222/privaite-bench), на которых модель PrivAiTe не обучалась: 627 англоязычных документов, размеченных их авторами, — TAB (127 судебных решений, размеченных студентами-юристами), PIILO (200 студенческих эссе, размеченных людьми) и Privy (300 синтетических API-запросов). Остальные 5 корпусов бенчмарка в таблицу не входят, потому что модель обучалась на их обучающих частях; ни одна из других систем не указывает эти 3 корпуса в своих обучающих данных. **Прямые идентификаторы** — имена, email, телефоны, номера документов, карт и счетов, секреты и адреса; идентификатор засчитывается, только если замаскирован каждый его символ. **Точность** — доля замаскированных символов, принадлежащих размеченной сущности, на TAB и Privy (PIILO размечает лишь часть своих персональных данных). **Задержка** — на документ на Apple M1 Pro, на CPU, кроме `ultrafast`. **Осталось в аргументах вызовов** — доля из 37 прямых идентификаторов в 40 JSON-записях Privy, которые всё равно доходят до провайдера, когда запись отправлена в аргументе вызова инструмента; выборка маленькая: guardrail LiteLLM не разбирает JSON аргументов, а LLM Guard — библиотека без понятия запроса. \*Распознавание у него от Presidio: первые три столбца — Presidio 2.2.364 сам по себе, в процессе, без HTTP-перехода guardrail.
 
-`onnx` и `light` измерены на 0.7.2; версии с 0.8.0 по 0.8.3 не меняют их распознавание на этих корпусах. Все 8 корпусов, 25 систем, таблицы по типам и как их перезапустить: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Подробности о модели, включая ложные срабатывания на коде: [распознавание](https://github.com/crp4222/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
+`onnx` и `light` измерены на 0.7.2; версии с 0.8.0 по 0.8.3 не меняют их распознавание на этих корпусах, а 0.8.4 меняет только правила секретов (код и ссылки больше не считаются секретом, больше форматов ключей) без нового прогона на них. Все 8 корпусов, 25 систем, таблицы по типам и как их перезапустить: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Подробности о модели, включая ложные срабатывания на коде: [распознавание](https://github.com/crp4222/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
 
 ## Интеграции
 

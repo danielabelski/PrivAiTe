@@ -30,7 +30,7 @@ Since 0.8.0, PrivAiTe also ships its own detection model, [`crp4222/privaite-pii
 
 ## About this fork
 
-This is [danielabelski/PrivAiTe](https://github.com/danielabelski/PrivAiTe), a fork of [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe). Russian version: [README.ru.md](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md). The fork moves the focus to the languages we work in, English, Russian and Serbian first, then the languages of the countries under GDPR and Russia's 152-FZ, and to low latency for agent CLIs. That is a narrower goal than upstream's, so these changes stay here rather than going upstream. Every addition is opt-in: with no new setting, the fork behaves like upstream 0.8.3.
+This is [danielabelski/PrivAiTe](https://github.com/danielabelski/PrivAiTe), a fork of [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe). Russian version: [README.ru.md](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md). The fork moves the focus to the languages we work in, English, Russian and Serbian first, then the languages of the countries under GDPR and Russia's 152-FZ, and to low latency for agent CLIs. That is a narrower goal than upstream's, so these changes stay here rather than going upstream. Every addition is opt-in: with no new setting, the fork behaves like upstream 0.8.4.
 
 - **More secret formats.** DigitalOcean, SendGrid, Slack app, Yandex Cloud (IAM, OAuth, API key), Tavily, Groq and NVIDIA keys, AWS temporary key ids, and `passphrase` fields, each recognized by its prefix and length.
 - **Russian names in every case form** (`pii.detectors.presidio.russian_names`), from the pymorphy3 dictionary: given names, surnames and patronymics the models miss in oblique cases.
@@ -44,7 +44,7 @@ Measured on our setup with the `minilm` preset on CPU (int8): 20,000 new charact
 
 ```bash
 docker run --rm \
-  ghcr.io/crp4222/privaite:0.8.3 \
+  ghcr.io/crp4222/privaite:0.8.4 \
   python -m privaite verify
 ```
 
@@ -66,18 +66,18 @@ It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request
 docker run -d -p 8400:8400 \
   -e PRIVAITE_API_KEYS=change-me \
   -e OPENAI_API_KEY=sk-... \
-  ghcr.io/crp4222/privaite:0.8.3
+  ghcr.io/crp4222/privaite:0.8.4
 ```
 
 **pip:** the same proxy with the same shipped config, which exposes `gpt-4o-mini` and `gpt-4o`.
 ```bash
-python -m pip install --upgrade "privaite>=0.8.3"
+python -m pip install --upgrade "privaite>=0.8.4"
 python -m spacy download en_core_web_lg && python -m spacy download fr_core_news_md
-curl -fsSLO https://raw.githubusercontent.com/crp4222/PrivAiTe/v0.8.3/config/privaite.openai.yaml
+curl -fsSLO https://raw.githubusercontent.com/crp4222/PrivAiTe/v0.8.4/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
-**Connect:** point any OpenAI-compatible client at `http://localhost:8400/v1` with the key `change-me` (from Open WebUI running in Docker: `http://host.docker.internal:8400/v1`). For Ollama, Azure or any other provider, [write your own config](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md) and [mount it in Docker](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#docker-with-a-custom-config). The image is also on Docker Hub as `crp4222/privaite:0.8.3`, and client snippets are in [`examples/`](https://github.com/crp4222/PrivAiTe/tree/main/examples/).
+**Connect:** point any OpenAI-compatible client at `http://localhost:8400/v1` with the key `change-me` (from Open WebUI running in Docker: `http://host.docker.internal:8400/v1`). For Ollama, Azure or any other provider, [write your own config](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md) and [mount it in Docker](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#docker-with-a-custom-config). The image is also on Docker Hub as `crp4222/privaite:0.8.4`, and client snippets are in [`examples/`](https://github.com/crp4222/PrivAiTe/tree/main/examples/).
 
 ## Claude Code and Codex
 
@@ -115,7 +115,7 @@ Then run `ANTHROPIC_BASE_URL=http://localhost:8400 claude`. Also set `pii.detect
 
 Macro average over the 3 corpora of [privaite-bench](https://github.com/crp4222/privaite-bench) that PrivAiTe's model never trained on, 627 English documents labeled by their authors: TAB (127 court judgments labeled by law students), PIILO (200 student essays labeled by humans) and Privy (300 synthetic API payloads). The benchmark's 5 other corpora are left out of this table because the model trained on their train splits; none of the other systems lists these 3 in its training data. **Direct identifiers** are names, emails, phone numbers, ID, card and account numbers, secrets and addresses; one counts only when every character of it is masked. **Precision** is the share of masked characters that belong to a labeled entity, on TAB and Privy (PIILO labels only part of its personal data). **Latency** is per document on an Apple M1 Pro, on CPU except `ultrafast`. **Left in tool-call arguments** is the share of the 37 direct identifiers in Privy's 40 JSON records that still reach the provider when the record is sent inside a tool-call argument, a small sample: LiteLLM's guardrail does not parse tool-call JSON, and LLM Guard is a library with no notion of a request. \*Its detection is Presidio's: the first three columns are Presidio 2.2.364 alone, in-process, without the guardrail's HTTP hop.
 
-`onnx` and `light` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged. All 8 corpora, 25 systems, per-type tables and how to rerun them: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/crp4222/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
+`onnx` and `light` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. All 8 corpora, 25 systems, per-type tables and how to rerun them: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/crp4222/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
 
 ## Integrations
 
@@ -371,7 +371,7 @@ Neither is perfect alone:
 | `minilm` (opt-in) | Presidio + PrivAiTe MiniLM on CPU | **82.9%** | 83.5% | 88 ms | yes, weaker in code (below) |
 | `ultrafast` (opt-in) | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 82.7% | **85.4%** | **17 ms** | yes, weaker in code (below) |
 
-\*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/crp4222/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
+\*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/crp4222/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
 
 **`onnx`** combines contextual recognition with structured rules. **`light`** uses Presidio and the same structured-secret rules; it has no contextual Privacy Filter model, and needs no model download beyond the spaCy language models. It misses names that no cue introduces when the text is not in the first configured language: `privaite verify --preset light` reports the English name of its own demo as leaked.
 
@@ -462,6 +462,16 @@ such as `OPENAI_API_KEY` and `DB_PASSWORD`, case-insensitively. They also
 recognize passwords in `scheme://user:password@host` and plaintext
 `Authorization: Bearer ...` headers.
 
+Since 0.8.4, what only stands for the credential is left alone: a reference
+(`${DB_PASSWORD}`, `$DB_PASSWORD`, `{{ db_password }}`, `<your-password>`), a
+constant or a type (`None`, `null`, `password: str`), code that produces the
+value (`os.environ[...]`, `getpass.getpass()`, `settings.api_key`) and an
+argument forwarded under its own name (`password=password,`). Before,
+`password = None` reached the provider as `password = [SECRET]`, and an agent
+could write that back into the file. A literal is still reported, weak ones
+included (`password=changeme`), and so is a literal next to a reference
+(`"${PREFIX}hunter2"`).
+
 Since 0.7.2, three more shapes are covered, because the model missed them on
 some `.env` files:
 
@@ -483,6 +493,13 @@ some `.env` files:
   `glpat-`, Slack `xox?-`, AWS access key ids (`AKIA`), Google API keys
   (`AIza`) and Hugging Face `hf_`. Prefix and length are both required, so
   `sk-` on its own or `hf_hub_download` is not a key.
+
+Since 0.8.4, more of those formats: DigitalOcean (`dop_v1_`, `doo_v1_`,
+`dor_v1_`), SendGrid (`SG.`), Slack app tokens (`xapp-`), Yandex Cloud API
+keys, IAM and OAuth tokens (`AQVN`, `t1.`, `y0_`), Tavily (`tvly-`), Groq
+(`gsk_`), NVIDIA (`nvapi-`) and the other AWS key id prefixes (`ASIA`, `ABIA`,
+`ACCA`). `passphrase` joins the assignment names. The `light` preset let all of
+these through whole.
 
 Since 0.8.1, three formats are recognized by their shape alone, after a run on
 real code showed the presets without the Privacy Filter missing them entirely:
@@ -831,6 +848,10 @@ choice, not a law. Delete the `entity_overrides` block (or set those types to
 reply; keep it, or extend it to more types, if you would rather they never come
 back at all. Each override takes `method` (`placeholder`, `fake_replacement`,
 `redact`, `mask`) and, for `mask`, `masking_char`.
+
+An agent CLI that edits files writes a redacted value back as `[SECRET]`: what
+that costs when a detection is wrong, and what `placeholder` costs instead, is
+in the [gateway notes](gateway.md#known-behaviors-from-live-validation).
 
 **Since 0.5.0:** when entity types overlap, `block_entities` takes
 precedence, then irreversible methods (`redact`/`mask`), then the configured
@@ -2022,6 +2043,18 @@ on the machine.
   placeholders, so it sometimes invents a plausible stand-in in its prose (a
   name, an env var name). The invention is silent: if a reply states a
   concrete value the model could not have seen, treat it as made up.
+- **A redacted value is written back as `[SECRET]`.** The shipped configs
+  redact `SECRET` for good ([entity overrides](configuration.md#entity-overrides-per-type-methods)):
+  the model reads `[SECRET]`, and when it rewrites that text it writes
+  `[SECRET]` into the file. For a real secret that is the point, the agent can
+  neither use it nor send it anywhere. For a detection that is wrong (a commit
+  hash, a digest), the file is damaged. Setting `SECRET` to `placeholder`
+  makes such an error harmless, since the value is restored in the reply and
+  in tool-call arguments. The price: a real secret is restored in tool calls
+  too, so a command the model was tricked into writing can carry it off the
+  machine. Exempt the values you know are not secrets with
+  [`pii.allow_list`](configuration.md#allowing-known-non-pii-values),
+  and keep `redact` unless those errors cost you more than that risk.
 - **Absolute file paths can be scrubbed as URLs.** A path inside tool-call
   input may be replaced by a URL placeholder, so the provider sees a mangled
   path in the echoed tool history. The local tool loop keeps working on the
