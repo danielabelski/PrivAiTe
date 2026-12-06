@@ -396,3 +396,232 @@ async def test_models_upstream_failures_map_like_the_other_relays(monkeypatch, e
     resp = await _get_models(app, "codex-oauth-token")
 
     assert resp.status_code == status
+
+
+def _metadata_app(monkeypatch, providers):
+    from privaite.config.schema import LiteLLMParams, ProviderConfig
+    from privaite.providers.router import ProviderRouter
+
+    app, upstream = _models_app(monkeypatch, keys="local-test-key")
+    app.state.config.providers = [
+        ProviderConfig(model_name=alias, litellm_params=LiteLLMParams(**params))
+        for alias, params in providers
+    ]
+    app.state.provider_router = ProviderRouter(app.state.config.providers)
+
+    def streaming_upstream(request):
+        response = upstream.handler(request)
+        return httpx.Response(
+            response.status_code,
+            headers=response.headers,
+            stream=httpx.ByteStream(response.content),
+        )
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: AsyncClient(transport=httpx.MockTransport(streaming_upstream), **kwargs),
+    )
+    return app, upstream
+
+
+@pytest.mark.asyncio
+async def test_local_models_only_adds_metadata_for_matching_gateway_aliases(monkeypatch):
+    app, upstream = _metadata_app(
+        monkeypatch,
+        [
+            (
+                "boss",
+                {
+                    "model": "openai/boss",
+                    "api_base": _RESPONSES_BASE,
+                    "api_key": "upstream-test-key",
+                },
+            ),
+            ("other", {"model": "openai/other", "api_base": "https://other.example/v1"}),
+            ("renamed", {"model": "openai/boss", "api_base": _RESPONSES_BASE}),
+            (
+                "missing",
+                {
+                    "model": "openai/missing",
+                    "api_base": _RESPONSES_BASE,
+                    "api_key": "upstream-test-key",
+                },
+            ),
+        ],
+    )
+    upstream.set_json(
+        {
+            "data": [
+                {
+                    "id": "boss",
+                    "context_length": 1000,
+                    "max_completion_tokens": 200,
+                    "capabilities": {"vision": True, "apiKey": "synthetic-secret"},
+                    "apiKey": "synthetic-secret",
+                },
+                {"id": "other", "context_length": 5000},
+                {"id": "unlisted", "context_length": 9000},
+            ]
+        }
+    )
+    async with _client(app) as client:
+        resp = await client.get(
+            "/v1/models",
+            headers={
+                "authorization": "Bearer local-test-key",
+                "x-api-key": "upstream-test-key",
+            },
+        )
+    data = {entry["id"]: entry for entry in resp.json()["data"]}
+    assert set(data) == {"boss", "other", "renamed", "missing"}
+    assert data["boss"]["context_length"] == 1000
+    assert data["boss"]["max_completion_tokens"] == 200
+    assert data["boss"]["capabilities"] == {"vision": True}
+    assert all("context_length" not in data[name] for name in ("other", "renamed", "missing"))
+    assert "synthetic-secret" not in resp.text
+    assert upstream.request is not None
+    assert str(upstream.request.url) == f"{_RESPONSES_BASE}/models"
+    assert upstream.request.headers["authorization"] == "Bearer upstream-test-key"
+    assert "x-api-key" not in upstream.request.headers
+
+
+@pytest.mark.asyncio
+async def test_local_models_without_matching_routes_never_contacts_upstream(monkeypatch):
+    app, upstream = _metadata_app(
+        monkeypatch,
+        [
+            ("boss", {"model": "openai/boss", "api_base": "https://other.example/v1"}),
+            ("renamed", {"model": "openai/boss", "api_base": _RESPONSES_BASE}),
+        ],
+    )
+    resp = await _get_models(app, "local-test-key")
+    assert [entry["id"] for entry in resp.json()["data"]] == ["boss", "renamed"]
+    assert upstream.request is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(503),
+        httpx.Response(200, content=b"not json"),
+        httpx.Response(200, json={"data": {}}),
+        httpx.Response(
+            200,
+            json={"data": [{"id": "boss", "context_length": True, "max_completion_tokens": -1}]},
+        ),
+        httpx.ConnectError("offline"),
+        httpx.InvalidURL("invalid"),
+        httpx.Response(200, content=b'{"data":' + b"[" * 2000 + b"]" * 2000 + b"}"),
+        httpx.Response(
+            200,
+            json={
+                "data": [{"id": "boss", "context_length": 1000}],
+                "padding": "x" * (2 * 1024 * 1024),
+            },
+        ),
+    ],
+)
+async def test_local_models_survives_upstream_errors_and_invalid_limits(monkeypatch, response):
+    app, fake_upstream = _metadata_app(
+        monkeypatch,
+        [
+            (
+                "boss",
+                {
+                    "model": "openai/boss",
+                    "api_base": _RESPONSES_BASE,
+                    "api_key": "upstream-test-key",
+                },
+            ),
+        ],
+    )
+
+    def upstream(request):
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    fake_upstream.handler = upstream
+    resp = await _get_models(app, "local-test-key")
+    assert resp.status_code == 200
+    item = resp.json()["data"][0]
+    assert item["id"] == "boss"
+    assert "context_length" not in item
+    assert "max_completion_tokens" not in item
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("keys", [(None, None), ("first", "second")])
+async def test_local_models_skips_missing_or_inconsistent_provider_keys(monkeypatch, keys):
+    app, upstream = _metadata_app(
+        monkeypatch,
+        [
+            ("one", {"model": "openai/one", "api_base": _RESPONSES_BASE, "api_key": keys[0]}),
+            ("two", {"model": "openai/two", "api_base": _RESPONSES_BASE, "api_key": keys[1]}),
+        ],
+    )
+    resp = await _get_models(app, "local-test-key")
+    assert [entry["id"] for entry in resp.json()["data"]] == ["one", "two"]
+    assert upstream.request is None
+
+
+@pytest.mark.asyncio
+async def test_metadata_requests_do_not_share_cookies_or_client_credentials(monkeypatch):
+    app, upstream = _metadata_app(
+        monkeypatch,
+        [
+            (
+                "boss",
+                {
+                    "model": "openai/boss",
+                    "api_base": _RESPONSES_BASE,
+                    "api_key": "provider-test-key",
+                },
+            ),
+        ],
+    )
+    requests = []
+
+    def capture(request):
+        requests.append(request)
+        return httpx.Response(
+            200,
+            headers={"set-cookie": "session=upstream-secret"},
+            json={"data": [{"id": "boss", "context_length": 123}]},
+        )
+
+    upstream.handler = capture
+    async with _client(app) as client:
+        for _ in range(2):
+            resp = await client.get(
+                "/v1/models",
+                headers={
+                    "authorization": "Bearer local-test-key",
+                    "cookie": "session=client-secret",
+                    "x-api-key": "client-provider-secret",
+                },
+            )
+            assert resp.json()["data"][0]["context_length"] == 123
+    assert len(requests) == 2
+    for request in requests:
+        assert request.headers["authorization"] == "Bearer provider-test-key"
+        assert "cookie" not in request.headers
+        assert "x-api-key" not in request.headers
+
+
+@pytest.mark.asyncio
+async def test_local_models_handles_invalid_gateway_url(monkeypatch):
+    bad_url = "http://example.invalid:notaport/v1"
+    app, upstream = _metadata_app(
+        monkeypatch,
+        [
+            ("boss", {"model": "openai/boss", "api_base": bad_url, "api_key": "provider-key"}),
+        ],
+    )
+    app.state.config.gateway.openai_responses.base_url = bad_url
+    resp = await _get_models(app, "local-test-key")
+    assert resp.status_code == 200
+    assert resp.json()["data"][0]["id"] == "boss"
+    assert upstream.request is None
