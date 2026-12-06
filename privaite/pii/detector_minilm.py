@@ -197,6 +197,11 @@ def materialize_package(files: list[Path], package: str) -> Path:
     return target
 
 
+_CONTROLS_AS_SPACES = {
+    cp: " " for cp in (*range(0x20), *range(0x7F, 0xA0)) if cp not in (0x09, 0x0A, 0x0D)
+}
+
+
 class MiniLMDetector(PIIDetector):
     def __init__(self, config: MiniLMDetectorConfig) -> None:
         self.config = config
@@ -338,9 +343,10 @@ class MiniLMDetector(PIIDetector):
         return [piece for entity in entities for piece in refine_spans(text, entity)]
 
     def _run_inference(self, text: str) -> list[dict]:
-        # XLM-R can lose printable offsets next to terminal BEL/ESC controls.
-        # Normalize only those controls, preserving offsets into the original.
-        normalized = text.replace("\x07", " ").replace("\x1b", " ")
+        # XLM-R drops C0/C1 control characters from its offsets (backspace in a
+        # progress bar, ESC in coloured output), and the coverage check then
+        # blocks the request. Spaces keep every offset into the original text.
+        normalized = text.translate(_CONTROLS_AS_SPACES)
         encoding = self._tokenizer(
             normalized, add_special_tokens=False, truncation=False, return_offsets_mapping=True
         )
