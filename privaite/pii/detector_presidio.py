@@ -18,6 +18,7 @@ def build_recognizers(
     lang: str,
     custom_patterns: Sequence[Any] = (),
     disabled: Sequence[str] = (),
+    russian_names: bool = False,
 ) -> list[Any]:
     """The recognizers PrivAiTe adds on top of Presidio's own, for one language.
 
@@ -43,6 +44,10 @@ def build_recognizers(
         ContextualLocationRecognizer(supported_language=lang),
         StructuredSecretRecognizer(supported_language=lang),
     ]
+    if russian_names:
+        from privaite.pii.recognizer_ru_names import RussianNameRecognizer
+
+        recognizers.append(RussianNameRecognizer(supported_language=lang))
     if custom_patterns:
         from privaite.pii.recognizer_custom import CustomPatternRecognizer
 
@@ -209,7 +214,10 @@ class PresidioDetector(PIIDetector):
 
         for lang in self.config.languages:
             for recognizer in build_recognizers(
-                lang, self._custom_patterns, self.config.disabled_recognizers
+                lang,
+                self._custom_patterns,
+                self.config.disabled_recognizers,
+                self.config.russian_names,
             ):
                 self._analyzer.registry.add_recognizer(recognizer)
                 self._own_recognizers.setdefault(recognizer.name, set()).update(

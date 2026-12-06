@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format follows
 - `pii.propagate_names` (off by default): a name a detector found once is
   masked wherever the rest of the request repeats it, the whole name and each
   of its words.
+- `pii.detectors.presidio.russian_names` (off by default): Russian given
+  names, surnames and patronymics in every case form, from pymorphy3's
+  dictionary. pymorphy3 and its Russian dictionary are new dependencies.
 - Secret rules for DigitalOcean, SendGrid, Slack app, Yandex Cloud (IAM, OAuth,
   API key), Tavily, Groq and NVIDIA keys, AWS ASIA/ABIA/ACCA key ids, and
   `passphrase` fields.

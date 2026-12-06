@@ -53,6 +53,8 @@ dependencies = [
     "huggingface_hub>=0.23",
     "faker>=25.0",
     "click>=8.0",
+    "pymorphy3>=2.0",
+    "pymorphy3-dicts-ru>=2.4",
 ]
 
 [project.optional-dependencies]

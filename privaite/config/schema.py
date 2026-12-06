@@ -163,6 +163,9 @@ class PresidioDetectorConfig(StrictModel):
     # spaCy NER, so names then come from an ML detector only. The ultrafast
     # preset selects "blank" unless this is set explicitly.
     nlp_engine: Literal["spacy", "blank"] = "spacy"
+    # Russian given names, surnames and patronymics in every case form, from
+    # pymorphy3's dictionary (privaite/pii/recognizer_ru_names.py). Opt-in.
+    russian_names: bool = False
     # Upper bound on what spaCy parses at once. Its memory grows with the
     # length of the text (its docs: about 1GB per 100,000 characters for the
     # parser and NER), and an agent request can carry a whole document in one

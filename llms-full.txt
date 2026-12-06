@@ -1232,6 +1232,24 @@ request's in-memory mapping only. The cost is a model's false positive: a word
 it labels a name once is masked across the request, which is why it is off by
 default.
 
+## Russian names
+
+```yaml
+pii:
+  detectors:
+    presidio:
+      russian_names: true           # default: false
+```
+
+Adds a recognizer that tags Russian given names, surnames and patronymics in
+every case form ("Ивановым", "Марии Петровны") from the OpenCorpora
+dictionary shipped with pymorphy3. It reads only capitalised Cyrillic words, so
+it never matches Latin text, and reports a lone word only when its name
+readings outweigh its other readings: "Вера", "Роман" and "Москва" stay. A run of
+adjacent name words is reported whole. About 25 microseconds per capitalised
+Cyrillic word, with a cache. Combine it with `propagate_names` to mask a name
+found in one case form wherever the request repeats that exact form.
+
 ## Detector device
 
 `device` selects the accelerator per detector. An unknown value is refused at
