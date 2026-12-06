@@ -687,8 +687,10 @@ surnames masks full names without masking a lone word that is also a name;
 an entry of several words counts all its words. Set `person_min_words: 1` for a
 list of people that must always be masked. The file is read at startup, which
 fails on a missing, empty or invalid file without echoing its content.
-`scripts/dictionaries` builds a file offline from a Wikidata dump and OSM
-extracts.
+`dictionaries/names.tsv` is a ready-made file of 34,304 first names and
+surnames (EU/EEA, UK, Russia, the Balkans, Serbian in both scripts), rebuilt
+by `scripts/dictionaries/build_names.py`; `scripts/dictionaries` also builds a
+file offline from a Wikidata dump and OSM extracts.
 
 ## Detector device
 

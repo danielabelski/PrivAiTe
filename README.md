@@ -25,7 +25,7 @@ This is [danielabelski/PrivAiTe](https://github.com/danielabelski/PrivAiTe), a f
 
 - **More secret formats.** DigitalOcean, SendGrid, Slack app, Yandex Cloud (IAM, OAuth, API key), Tavily, Groq and NVIDIA keys, AWS temporary key ids, and `passphrase` fields, each recognized by its prefix and length.
 - **Russian names in every case form** (`pii.detectors.presidio.russian_names`), from the pymorphy3 dictionary: given names, surnames and patronymics the models miss in oblique cases.
-- **A dictionary detector** (`pii.detectors.dictionary`): names and places from a TSV file matched in one pass. A name counts only as two or more adjacent capitalised dictionary words, so a list of first names and surnames masks full names without masking ordinary words.
+- **A dictionary detector** (`pii.detectors.dictionary`): names and places from a TSV file matched in one pass. A name counts only as two or more adjacent capitalised dictionary words, so a list of first names and surnames masks full names without masking ordinary words. A ready-made list of 34,304 first names and surnames from Europe, Russia and the Balkans, Serbian in both scripts, ships in [`dictionaries/`](https://github.com/danielabelski/PrivAiTe/tree/main/dictionaries).
 - **Name propagation** (`pii.propagate_names`): a name found once is masked wherever the rest of the request repeats it, and each of its words too.
 - **No control character blocks a request.** The MiniLM tokenizer dropped terminal control characters (colours, progress bars), and the coverage check then answered 500 to the whole request.
 
