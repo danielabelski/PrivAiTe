@@ -10,13 +10,16 @@ from privaite.config.schema import (
 from privaite.pii.detector_dictionary import DictionaryDetector
 from privaite.pii.engine import PIIEngine
 
+# The original single-word, any-case semantics these tests were written for.
+ANY_CASE = {"require_capital": False, "person_min_words": 1}
+
 
 def config(path, *, cache=False):
     return PIIConfig(
         preset=None,
         detectors=DetectorsConfig(
             presidio=PresidioDetectorConfig(enabled=False),
-            dictionary=DictionaryDetectorConfig(enabled=True, path=str(path)),
+            dictionary=DictionaryDetectorConfig(enabled=True, path=str(path), **ANY_CASE),
         ),
         detection_cache=DetectionCacheConfig(enabled=cache),
     )
@@ -30,7 +33,9 @@ async def test_unicode_offsets_boundaries_and_languages(tmp_path):
         "LOCATION\tMadrid\nLOCATION\tParis\n",
         encoding="utf-8",
     )
-    detector = DictionaryDetector(DictionaryDetectorConfig(enabled=True, path=str(path)))
+    detector = DictionaryDetector(
+        DictionaryDetectorConfig(enabled=True, path=str(path), **ANY_CASE)
+    )
     await detector.initialize()
     text = (
         "😀 Анна, Élodie; Марии"
@@ -53,7 +58,9 @@ async def test_unicode_offsets_boundaries_and_languages(tmp_path):
 async def test_casefold_expansions_keep_original_offsets_and_whole_characters(tmp_path):
     path = tmp_path / "dictionary.tsv"
     path.write_text("PERSON\tStraße\nPERSON\tS\nLOCATION\tМОСКВА\n", encoding="utf-8")
-    detector = DictionaryDetector(DictionaryDetectorConfig(enabled=True, path=str(path)))
+    detector = DictionaryDetector(
+        DictionaryDetectorConfig(enabled=True, path=str(path), **ANY_CASE)
+    )
     await detector.initialize()
     text = "😀 STRASSE, straße, москва, ß"
     found = await detector.detect(text)
@@ -68,7 +75,9 @@ async def test_casefold_expansions_keep_original_offsets_and_whole_characters(tm
 async def test_same_value_can_have_both_types(tmp_path):
     path = tmp_path / "dictionary.tsv"
     path.write_text("PERSON\tParis\nLOCATION\tParis\n", encoding="utf-8")
-    detector = DictionaryDetector(DictionaryDetectorConfig(enabled=True, path=str(path)))
+    detector = DictionaryDetector(
+        DictionaryDetectorConfig(enabled=True, path=str(path), **ANY_CASE)
+    )
     await detector.initialize()
     assert {e.entity_type for e in await detector.detect("Paris")} == {"PERSON", "LOCATION"}
 
@@ -141,3 +150,30 @@ async def test_existing_secret_detector_is_not_suppressed(tmp_path):
     engine.detectors.append(SecretDetector())
     result, _ = await engine.scrub_document("Alice abc123secret")
     assert "Alice" not in result and "abc123secret" not in result
+
+
+async def test_defaults_report_capitalised_name_runs_only(tmp_path):
+    entries = [
+        ("PERSON", "Vera"),
+        ("PERSON", "Mark"),
+        ("PERSON", "Petrović"),
+        ("PERSON", "Ivanova"),
+        ("PERSON", "Jovan"),
+        ("PERSON", "Anna Maria"),
+        ("LOCATION", "Niš"),
+    ]
+    path = tmp_path / "dictionary.tsv"
+    path.write_text("".join(f"{t}\t{v}\n" for t, v in entries), encoding="utf-8")
+    detector = DictionaryDetector(DictionaryDetectorConfig(enabled=True, path=str(path)))
+    await detector.initialize()
+    text = (
+        "Mark the task done, vera is faith. Vera Ivanova called, then "
+        "Jovan Petrović; Anna Maria in Niš, not niš. Vera alone."
+    )
+    found = [(e.entity_type, e.text) for e in await detector.detect(text)]
+    assert found == [
+        ("PERSON", "Vera Ivanova"),
+        ("PERSON", "Jovan Petrović"),
+        ("PERSON", "Anna Maria"),
+        ("LOCATION", "Niš"),
+    ]

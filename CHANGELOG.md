@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format follows
 - `pii.propagate_names` (off by default): a name a detector found once is
   masked wherever the rest of the request repeats it, the whole name and each
   of its words.
+- `pii.detectors.dictionary` (off by default): names and places from a TSV
+  file, matched in one pass; a PERSON only as a run of 2+ capitalised
+  dictionary words by default. pyahocorasick is a new dependency.
 - `pii.detectors.presidio.russian_names` (off by default): Russian given
   names, surnames and patronymics in every case form, from pymorphy3's
   dictionary. pymorphy3 and its Russian dictionary are new dependencies.

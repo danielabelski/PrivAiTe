@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unicodedata
 
 import ahocorasick
@@ -16,6 +17,13 @@ def _word_character(char: str) -> bool:
         or char in "-‐‑‒–—"
         or unicodedata.category(char).startswith("M")
     )
+
+
+_GAP = re.compile(r"[ 	]{1,3}")
+
+
+def _span_order(entity: PIIEntity) -> tuple[int, int]:
+    return entity.start, -entity.end
 
 
 class DictionaryDetector(PIIDetector):
@@ -78,5 +86,27 @@ class DictionaryDetector(PIIDetector):
                     end < len(text) and _word_character(text[end])
                 ):
                     continue
+                if self.config.require_capital and not text[start].isupper():
+                    continue
                 entities.append(PIIEntity(entity_type, text[start:end], start, end, 1.0, self.name))
-        return entities
+        people = sorted((e for e in entities if e.entity_type == "PERSON"), key=_span_order)
+        others = [e for e in entities if e.entity_type != "PERSON"]
+        return sorted(others + self._person_runs(text, people), key=_span_order)
+
+    def _person_runs(self, text: str, people: list[PIIEntity]) -> list[PIIEntity]:
+        kept: list[PIIEntity] = []
+        for e in people:
+            if not kept or e.start >= kept[-1].end:
+                kept.append(e)
+        runs: list[list[PIIEntity]] = []
+        for e in kept:
+            if runs and _GAP.fullmatch(text[runs[-1][-1].end : e.start]):
+                runs[-1].append(e)
+            else:
+                runs.append([e])
+        found = []
+        for run in runs:
+            if sum(len(e.text.split()) for e in run) >= self.config.person_min_words:
+                start, end = run[0].start, run[-1].end
+                found.append(PIIEntity("PERSON", text[start:end], start, end, 1.0, self.name))
+        return found

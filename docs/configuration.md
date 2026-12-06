@@ -662,6 +662,30 @@ adjacent name words is reported whole. About 25 microseconds per capitalised
 Cyrillic word, with a cache. Combine it with `propagate_names` to mask a name
 found in one case form wherever the request repeats that exact form.
 
+## Dictionary detector
+
+```yaml
+pii:
+  detectors:
+    dictionary:
+      enabled: true
+      path: /app/config/names.tsv   # one "PERSON<tab>value" or "LOCATION<tab>value" per line
+      require_capital: true         # default
+      person_min_words: 2           # default
+```
+
+Matches every value of a UTF-8 TSV in one pass (Aho-Corasick), whatever the
+size of the file, case-insensitively and on word boundaries. A match must start
+with a capital letter, so "вера" and "mark" stay while "Вера" and "Mark" can
+match. A PERSON is reported only as a run of at least `person_min_words`
+adjacent dictionary words ("<PERSON_150>"), so a list of first names and
+surnames masks full names without masking a lone word that is also a name;
+an entry of several words counts all its words. Set `person_min_words: 1` for a
+list of people that must always be masked. The file is read at startup, which
+fails on a missing, empty or invalid file without echoing its content.
+`scripts/dictionaries` builds a file offline from a Wikidata dump and OSM
+extracts.
+
 ## Detector device
 
 `device` selects the accelerator per detector. An unknown value is refused at
