@@ -626,6 +626,66 @@ again when its turn comes, so the burst costs one detection instead of one per
 request. A text already in the cache never waits. Peak memory is then the
 models plus about `max_concurrent_detections` detections.
 
+## Name propagation
+
+```yaml
+pii:
+  propagate_names: true             # default: false
+```
+
+A model finds a name where the context announces it ("Contact: <PERSON_90>")
+and can miss the same name a few lines later, alone or in another language.
+With `propagate_names`, a name any detector found is masked wherever the rest
+of the request repeats it exactly: the whole name, and each of its words that
+is capitalised, letters only and at least 4 characters long. A copy takes the
+same placeholder and is restored like the original. It works forward through
+the request, in the order texts are scrubbed, and the values live in the
+request's in-memory mapping only. The cost is a model's false positive: a word
+it labels a name once is masked across the request, which is why it is off by
+default.
+
+## Russian names
+
+```yaml
+pii:
+  detectors:
+    presidio:
+      russian_names: true           # default: false
+```
+
+Adds a recognizer that tags Russian given names, surnames and patronymics in
+every case form ("Ивановым", "Марии Петровны") from the OpenCorpora
+dictionary shipped with pymorphy3. It reads only capitalised Cyrillic words, so
+it never matches Latin text, and reports a lone word only when its name
+readings outweigh its other readings: "Вера", "Роман" and "Москва" stay. A run of
+adjacent name words is reported whole. About 25 microseconds per capitalised
+Cyrillic word, with a cache. Combine it with `propagate_names` to mask a name
+found in one case form wherever the request repeats that exact form.
+
+## Dictionary detector
+
+```yaml
+pii:
+  detectors:
+    dictionary:
+      enabled: true
+      path: /app/config/names.tsv   # one "PERSON<tab>value" or "LOCATION<tab>value" per line
+      require_capital: true         # default
+      person_min_words: 2           # default
+```
+
+Matches every value of a UTF-8 TSV in one pass (Aho-Corasick), whatever the
+size of the file, case-insensitively and on word boundaries. A match must start
+with a capital letter, so "вера" and "mark" stay while "Вера" and "Mark" can
+match. A PERSON is reported only as a run of at least `person_min_words`
+adjacent dictionary words ("<PERSON_150>"), so a list of first names and
+surnames masks full names without masking a lone word that is also a name;
+an entry of several words counts all its words. Set `person_min_words: 1` for a
+list of people that must always be masked. The file is read at startup, which
+fails on a missing, empty or invalid file without echoing its content.
+`scripts/dictionaries` builds a file offline from a Wikidata dump and OSM
+extracts.
+
 ## Detector device
 
 `device` selects the accelerator per detector. An unknown value is refused at

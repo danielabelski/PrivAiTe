@@ -163,6 +163,9 @@ class PresidioDetectorConfig(StrictModel):
     # spaCy NER, so names then come from an ML detector only. The ultrafast
     # preset selects "blank" unless this is set explicitly.
     nlp_engine: Literal["spacy", "blank"] = "spacy"
+    # Russian given names, surnames and patronymics in every case form, from
+    # pymorphy3's dictionary (privaite/pii/recognizer_ru_names.py). Opt-in.
+    russian_names: bool = False
     # Upper bound on what spaCy parses at once. Its memory grows with the
     # length of the text (its docs: about 1GB per 100,000 characters for the
     # parser and NER), and an agent request can carry a whole document in one
@@ -349,6 +352,18 @@ class GlinerDetectorConfig(StrictModel):
     )
 
 
+class DictionaryDetectorConfig(StrictModel):
+    enabled: bool = False
+    path: str | None = None
+    # A match must start with a capital letter: "Вера" the name, not "вера" the
+    # noun, "Mark" and not "mark".
+    require_capital: bool = True
+    # A PERSON is reported only as a run of at least this many adjacent
+    # dictionary words ("<PERSON_150>"): a lone given name or surname is too
+    # often an ordinary word. A multi-word entry counts all its words.
+    person_min_words: int = Field(default=2, ge=1)
+
+
 class DetectorsConfig(StrictModel):
     presidio: PresidioDetectorConfig = Field(default_factory=PresidioDetectorConfig)
     mlmodel: MLModelDetectorConfig = Field(default_factory=MLModelDetectorConfig)
@@ -356,6 +371,7 @@ class DetectorsConfig(StrictModel):
     minilm: MiniLMDetectorConfig = Field(default_factory=MiniLMDetectorConfig)
     bert_ner: BertNERDetectorConfig = Field(default_factory=BertNERDetectorConfig)
     gliner: GlinerDetectorConfig = Field(default_factory=GlinerDetectorConfig)
+    dictionary: DictionaryDetectorConfig = Field(default_factory=DictionaryDetectorConfig)
 
 
 class EntityOverride(StrictModel):
@@ -496,6 +512,10 @@ class PIIConfig(StrictModel):
     # cache again, so the burst costs one detection. A text already in the
     # cache never waits. None (the default) does not limit.
     max_concurrent_detections: int | None = Field(default=None, ge=1)
+    # A name a detector found once is masked wherever the rest of the request
+    # repeats it, the whole name and each of its words. Off by default: a model
+    # that labels an ordinary word a name then masks it across the request.
+    propagate_names: bool = False
 
     def model_post_init(self, __context: object) -> None:
         if self.preset is None:

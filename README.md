@@ -19,6 +19,18 @@ That is real engine output with the shipped config, not a mock-up. In the reply,
 
 Since 0.8.0, PrivAiTe also ships its own detection model, [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm), behind two opt-in presets: `ultrafast` runs it on the Apple Neural Engine at a median 17 ms per document, and `minilm` runs it on CPU anywhere. On the public corpora the model never trained on, both mask more direct identifiers than the default ([benchmark](https://github.com/crp4222/PrivAiTe#benchmark): 82.9% and 82.7% against 72.7%). The default does not change unless you pick one.
 
+## About this fork
+
+This is [danielabelski/PrivAiTe](https://github.com/danielabelski/PrivAiTe), a fork of [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe). Russian version: [README.ru.md](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md). The fork moves the focus to the languages we work in, English, Russian and Serbian first, then the languages of the countries under GDPR and Russia's 152-FZ, and to low latency for agent CLIs. That is a narrower goal than upstream's, so these changes stay here rather than going upstream. Every addition is opt-in: with no new setting, the fork behaves like upstream 0.8.3.
+
+- **More secret formats.** DigitalOcean, SendGrid, Slack app, Yandex Cloud (IAM, OAuth, API key), Tavily, Groq and NVIDIA keys, AWS temporary key ids, and `passphrase` fields, each recognized by its prefix and length.
+- **Russian names in every case form** (`pii.detectors.presidio.russian_names`), from the pymorphy3 dictionary: given names, surnames and patronymics the models miss in oblique cases.
+- **A dictionary detector** (`pii.detectors.dictionary`): names and places from a TSV file matched in one pass. A name counts only as two or more adjacent capitalised dictionary words, so a list of first names and surnames masks full names without masking ordinary words.
+- **Name propagation** (`pii.propagate_names`): a name found once is masked wherever the rest of the request repeats it, and each of its words too.
+- **No control character blocks a request.** The MiniLM tokenizer dropped terminal control characters (colours, progress bars), and the coverage check then answered 500 to the whole request.
+
+Measured on our setup with the `minilm` preset on CPU (int8): 20,000 new characters are scrubbed in about 0.7 s and 100,000 in about 3.5 s, against 4.5 s and 19 s with the default `onnx` preset; text already seen in a session comes from the detection cache in under 0.1 s. The fork publishes no image or package: the install commands below fetch upstream's. Build this one from source with `pip install -e .` or `docker build .`.
+
 ## See it work in one command, no API key
 
 ```bash
