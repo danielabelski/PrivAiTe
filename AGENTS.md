@@ -199,9 +199,9 @@ carries any payload other than fully-held-back content.
   update the README table (`tests/test_startup_warnings.py` reads the `onnx` and
   `light` figures the light-preset warning quotes from it) and the presets table
   in `docs/detection.md`. The published numbers must match the shipped code.
-- Release: `gh release create vX.Y.Z` triggers `publish.yml` → PyPI (trusted
-  publisher; its Environment field must stay empty). A PyPI version can never be
-  reused, so verify green CI first.
+- Release (this fork): no PyPI package. A push to `main` builds, smoke-tests and
+  publishes `ghcr.io/<owner>/privaite:main` and `:sha-<commit>`
+  (`docker-publish.yml`); a GitHub release adds the semver tags, arm64 included.
 
 ## Recognizer vocabulary follows the language
 
