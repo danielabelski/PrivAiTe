@@ -352,6 +352,11 @@ class GlinerDetectorConfig(StrictModel):
     )
 
 
+class DictionaryDetectorConfig(StrictModel):
+    enabled: bool = False
+    path: str | None = None
+
+
 class DetectorsConfig(StrictModel):
     presidio: PresidioDetectorConfig = Field(default_factory=PresidioDetectorConfig)
     mlmodel: MLModelDetectorConfig = Field(default_factory=MLModelDetectorConfig)
@@ -359,6 +364,7 @@ class DetectorsConfig(StrictModel):
     minilm: MiniLMDetectorConfig = Field(default_factory=MiniLMDetectorConfig)
     bert_ner: BertNERDetectorConfig = Field(default_factory=BertNERDetectorConfig)
     gliner: GlinerDetectorConfig = Field(default_factory=GlinerDetectorConfig)
+    dictionary: DictionaryDetectorConfig = Field(default_factory=DictionaryDetectorConfig)
 
 
 class EntityOverride(StrictModel):

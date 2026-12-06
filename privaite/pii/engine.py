@@ -168,9 +168,9 @@ class PIIEngine:
             )
             if cfg.enabled
         ]
-        if not detectors.presidio.enabled and not enabled_ml:
+        if not detectors.presidio.enabled and not enabled_ml and not detectors.dictionary.enabled:
             return None  # the dedicated zero-detector startup check reports it
-        producible: set[str] = set()
+        producible: set[str] = {"PERSON", "LOCATION"} if detectors.dictionary.enabled else set()
         if detectors.presidio.enabled:
             if not detectors.presidio.entities:
                 return None  # full Presidio registry: could emit nearly any type
@@ -230,10 +230,20 @@ class PIIEngine:
             )
 
     async def initialize(self) -> None:
+        self._ready = False
         # Config-only validation first: it must fail before any model download
         # or load is paid for.
         self._validate_block_entities()
         self._warn_allow_list_on_blocked_types()
+        if self.config.detectors.dictionary.enabled:
+            from privaite.pii.detector_dictionary import DictionaryDetector
+
+            dictionary = DictionaryDetector(self.config.detectors.dictionary)
+            await dictionary.initialize()
+            self.detectors = [d for d in self.detectors if d.name != dictionary.name]
+            self.detectors.append(dictionary)
+            if self._cache is not None:
+                self._cache.clear()
 
         if self.config.detectors.presidio.enabled:
             from privaite.pii.detector_presidio import PresidioDetector
