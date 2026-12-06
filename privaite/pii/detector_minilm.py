@@ -338,15 +338,18 @@ class MiniLMDetector(PIIDetector):
         return [piece for entity in entities for piece in refine_spans(text, entity)]
 
     def _run_inference(self, text: str) -> list[dict]:
+        # XLM-R can lose printable offsets next to terminal BEL/ESC controls.
+        # Normalize only those controls, preserving offsets into the original.
+        normalized = text.replace("\x07", " ").replace("\x1b", " ")
         encoding = self._tokenizer(
-            text, add_special_tokens=False, truncation=False, return_offsets_mapping=True
+            normalized, add_special_tokens=False, truncation=False, return_offsets_mapping=True
         )
         ids, offsets = encoding["input_ids"], encoding["offset_mapping"]
         if len(offsets) != len(ids):
             raise RuntimeError("Inconsistent MiniLM token encoding lengths")
         ranges = _window_ranges(len(ids), _CONTENT_TOKENS, WINDOW_OVERLAP)
         _check_window_coverage(ranges, len(ids))
-        _check_text_coverage(offsets, text, unscanned_is_harmless)
+        _check_text_coverage(offsets, normalized, unscanned_is_harmless)
         rows = [self._run_window(ids[start:end], offsets[start:end]) for start, end in ranges]
         labels, scores, kept = _stitch_windows(rows, WINDOW_OVERLAP)
         spans = decode_bioes_spans(labels, scores, kept, text, _SEPARATOR_BEARING)
