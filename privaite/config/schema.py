@@ -496,6 +496,10 @@ class PIIConfig(StrictModel):
     # cache again, so the burst costs one detection. A text already in the
     # cache never waits. None (the default) does not limit.
     max_concurrent_detections: int | None = Field(default=None, ge=1)
+    # A name a detector found once is masked wherever the rest of the request
+    # repeats it, the whole name and each of its words. Off by default: a model
+    # that labels an ordinary word a name then masks it across the request.
+    propagate_names: bool = False
 
     def model_post_init(self, __context: object) -> None:
         if self.preset is None:

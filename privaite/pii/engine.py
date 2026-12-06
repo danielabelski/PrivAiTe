@@ -37,6 +37,22 @@ def _token_shaped(value: str) -> bool:
     )
 
 
+_NAME_WORD_MIN_LENGTH = 4
+
+
+def _name_values(value: str) -> list[str]:
+    """The whole name and each word of it worth matching on its own: capitalised,
+    letters only (a hyphen or apostrophe inside), long enough not to be an initial."""
+    words = [
+        w
+        for w in value.split()
+        if len(w) >= _NAME_WORD_MIN_LENGTH
+        and w[0].isupper()
+        and w.replace("-", "").replace("'", "").isalpha()
+    ]
+    return [value, *words] if len(value.split()) > 1 else words
+
+
 def _stands_alone(text: str, start: int, end: int) -> bool:
     """False when the match is the middle of a longer identifier: a different string."""
     before = text[start - 1] if start else ""
@@ -453,7 +469,8 @@ class PIIEngine:
     def _with_known_values(
         self, text: str, entities: list[PIIEntity], mapping: PIIMapping
     ) -> list[PIIEntity]:
-        """Add the copies of already identified credentials that no detector reported.
+        """Add the copies of already identified credentials (and, with
+        propagate_names, names) that no detector reported.
 
         A value qualifies when a structured secret rule matches it and a detection
         covers that match, in this text or in one scrubbed earlier in the request.
@@ -462,9 +479,12 @@ class PIIEngine:
         configured policy still decides the type (a blocked type keeps blocking,
         an irreversible one stays irreversible).
         """
-        if self._secret_rules is None:
-            return entities
-        for match in self._secret_rules.analyze(text, ["SECRET"]):
+        if self.config.propagate_names:
+            for e in entities:
+                if e.entity_type == "PERSON":
+                    for value in _name_values(text[e.start : e.end].strip()):
+                        mapping.remember(value, "PERSON")
+        for match in self._secret_rules.analyze(text, ["SECRET"]) if self._secret_rules else ():
             value = text[match.start : match.end]
             if _token_shaped(value) and any(
                 e.start <= match.start and match.end <= e.end for e in entities

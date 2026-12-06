@@ -84,6 +84,9 @@ blocks and an irreversible one stays irreversible. Keep it narrow: rule-matched
 values only (propagating what the ONNX model labels `SECRET` copied a plugin
 name 24 times in one Codex session), 8 characters minimum with a digit, exact
 copies, forward only.
+The one exception is opt-in: `pii.propagate_names` propagates PERSON
+detections (the name and its capitalised words of 4+ letters), off by default
+for the same false-positive reason.
 
 NOT scanned (documented limitation, keep it documented if you change it):
 `messages[].name`, top-level `user`/`metadata`, `tools`/`functions` definitions,

@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `pii.propagate_names` (off by default): a name a detector found once is
+  masked wherever the rest of the request repeats it, the whole name and each
+  of its words.
+- Secret rules for DigitalOcean, SendGrid, Slack app, Yandex Cloud (IAM, OAuth,
+  API key), Tavily, Groq and NVIDIA keys, AWS ASIA/ABIA/ACCA key ids, and
+  `passphrase` fields.
+
 ## [0.8.3] - 2026-11-22
 
 ### Fixed

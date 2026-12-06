@@ -626,6 +626,24 @@ again when its turn comes, so the burst costs one detection instead of one per
 request. A text already in the cache never waits. Peak memory is then the
 models plus about `max_concurrent_detections` detections.
 
+## Name propagation
+
+```yaml
+pii:
+  propagate_names: true             # default: false
+```
+
+A model finds a name where the context announces it ("Contact: <PERSON_90>")
+and can miss the same name a few lines later, alone or in another language.
+With `propagate_names`, a name any detector found is masked wherever the rest
+of the request repeats it exactly: the whole name, and each of its words that
+is capitalised, letters only and at least 4 characters long. A copy takes the
+same placeholder and is restored like the original. It works forward through
+the request, in the order texts are scrubbed, and the values live in the
+request's in-memory mapping only. The cost is a model's false positive: a word
+it labels a name once is masked across the request, which is why it is off by
+default.
+
 ## Detector device
 
 `device` selects the accelerator per detector. An unknown value is refused at
