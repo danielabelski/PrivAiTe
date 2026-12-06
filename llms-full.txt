@@ -1771,6 +1771,14 @@ PrivAiTe key is never sent to the provider. With `auth.enabled: false` no caller
 can prove it holds a key, so in gateway mode the route always relays: keep auth
 on, the default, if a client of the core proxy relies on that list.
 
+For a locally authenticated caller, same-name aliases using `openai/<alias>`
+and the `openai_responses` base URL can include upstream context and completion
+limits and allowlisted boolean capabilities. PrivAiTe makes one bounded catalog
+request using the matching providers' common configured API key; it never sends
+the caller's PrivAiTe key or other client headers. Missing or inconsistent
+provider keys, disallowed authorization, or upstream errors leave the local list
+unchanged. Other upstream models and metadata are never included.
+
 ## Enable it
 
 ```yaml
