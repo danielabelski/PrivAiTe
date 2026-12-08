@@ -1188,6 +1188,7 @@ pii:
   detectors:
     minilm:
       backend: onnx_int8     # onnx (default), onnx_int8, coreml
+      onnx_intra_op_num_threads: 4  # optional CPU thread budget; null = automatic
       score_threshold: 0.0   # the evaluated argmax decoding; raise to mask less
       # label_mapping: drop a type to stop masking it, rename one to change its placeholder
     presidio:
@@ -1197,6 +1198,11 @@ pii:
 `backend`: `onnx` is the fp32 export and gives exactly the trained model's
 spans; `onnx_int8` is 4 times smaller and about twice as fast on CPU, for a
 point of recall or less; `coreml` runs on the Neural Engine.
+`onnx_intra_op_num_threads` sets the positive integer thread budget for MiniLM's
+ONNX CPU session (both `onnx` and `onnx_int8`), with one inter-op thread. Omit it
+or set it to `null` to keep ONNX Runtime's automatic thread selection. It does
+not affect `coreml` or the number of concurrent detection requests. Tune it for
+your CPU and workload.
 `nlp_engine: blank` loads no spaCy model: the pattern recognizers and
 PrivAiTe's own recognizers still run, but spaCy's named entities are gone, so a
 name with no cue around it is left to the model. It is the faster choice on

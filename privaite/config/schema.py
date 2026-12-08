@@ -274,6 +274,7 @@ class MiniLMDetectorConfig(StrictModel):
     # 'privaite[ane]'), about 4x faster again. The ultrafast preset selects
     # "coreml" unless this is set explicitly.
     backend: Literal["onnx", "onnx_int8", "coreml"] = "onnx"
+    onnx_intra_op_num_threads: int | None = Field(default=None, ge=1, strict=True)
     # The model was trained and evaluated with argmax decoding, no threshold.
     # Raise it to trade recall for precision.
     score_threshold: float = 0.0

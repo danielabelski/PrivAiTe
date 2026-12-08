@@ -289,6 +289,12 @@ def test_unknown_backend_is_refused_at_load():
         MiniLMDetectorConfig(backend="tensorrt")
 
 
+@pytest.mark.parametrize("value", [0, -1, True, 1.5])
+def test_invalid_onnx_thread_budget_is_refused(value):
+    with pytest.raises(ValidationError):
+        MiniLMDetectorConfig(onnx_intra_op_num_threads=value)
+
+
 # ---------------------------------------------------------------------------
 # Loading
 # ---------------------------------------------------------------------------
@@ -322,6 +328,7 @@ def _fake_loading(monkeypatch, tmp_path, *, cached: bool = True) -> dict:
     class Session:
         def __init__(self, path, sess_options=None, providers=None):
             seen["sessions"].append((path, providers))
+            self.options = sess_options
 
         def run(self, outputs, feed):
             return [np.zeros((1, feed["input_ids"].shape[1], 3), dtype=np.float32)]
@@ -348,6 +355,21 @@ async def test_onnx_backends_load_their_own_file_on_cpu(monkeypatch, tmp_path):
         assert seen["downloads"][-1] == (filename,)
         assert seen["sessions"][0][1] == ["CPUExecutionProvider"]
         assert detector._id2label == {0: "O", 1: "B-PERSON", 2: "I-PERSON"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("backend", ["onnx", "onnx_int8"])
+@pytest.mark.parametrize("threads", [None, 1, 4])
+async def test_onnx_thread_budget(monkeypatch, tmp_path, backend, threads):
+    _fake_loading(monkeypatch, tmp_path)
+    config = {"onnx_intra_op_num_threads": threads} if threads is not None else {}
+    detector = MiniLMDetector(MiniLMDetectorConfig(enabled=True, backend=backend, **config))
+
+    await detector.initialize()
+
+    options = detector._runner.options
+    assert getattr(options, "intra_op_num_threads", 0) == (threads or 0)
+    assert getattr(options, "inter_op_num_threads", 0) == (1 if threads else 0)
 
 
 @pytest.mark.asyncio

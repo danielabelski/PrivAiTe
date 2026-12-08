@@ -286,6 +286,9 @@ class MiniLMDetector(PIIDetector):
             telemetry_off()
         options = ort.SessionOptions()
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        if self.config.onnx_intra_op_num_threads is not None:
+            options.intra_op_num_threads = self.config.onnx_intra_op_num_threads
+            options.inter_op_num_threads = 1
         session = ort.InferenceSession(
             str(model_path), sess_options=options, providers=["CPUExecutionProvider"]
         )
