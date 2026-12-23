@@ -137,7 +137,7 @@ class ProviderConfig(StrictModel):
 
 class PresidioDetectorConfig(StrictModel):
     enabled: bool = True
-    languages: list[str] = Field(default_factory=lambda: ["fr", "en"])
+    languages: list[str] = Field(default_factory=lambda: ["en", "ru", "fr", "de", "es", "pt"])
     score_threshold: float = 0.4
     entities: list[str] | None = None
 
@@ -148,6 +148,12 @@ class PresidioDetectorConfig(StrictModel):
     russian_names: bool = False
 
     max_chunk_chars: int | None = Field(default=None, ge=1_000)
+
+    @model_validator(mode="after")
+    def _russian_names_for_ru(self) -> PresidioDetectorConfig:
+        if "ru" in self.languages and "russian_names" not in self.model_fields_set:
+            self.russian_names = True
+        return self
 
 
 _PRIVACY_FILTER_LABELS = {

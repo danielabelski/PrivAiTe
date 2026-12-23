@@ -33,7 +33,7 @@ from typing import Any
 # ends up in terminals, screenshots and issue reports.
 PLANTED: tuple[tuple[str, str, str], ...] = (
     ("Marie Dupont", "PERSON", "message text"),
-    ("marie.dupont@example.invalid", "EMAIL_ADDRESS", "tool-call argument"),
+    ("marie.dupont@example.com", "EMAIL_ADDRESS", "tool-call argument"),
     ("4111 1111 1111 1111", "CREDIT_CARD", "tool-call argument"),
     ("SERVICE_API_KEY=sk-demo-0000-not-a-real-key", "SECRET", "tool output"),
 )
@@ -43,7 +43,7 @@ _USER_TEXT = (
     "to the address in my profile."
 )
 _TOOL_ARGUMENTS = json.dumps(
-    {"to": "marie.dupont@example.invalid", "card_on_file": "4111 1111 1111 1111"}
+    {"to": "marie.dupont@example.com", "card_on_file": "4111 1111 1111 1111"}
 )
 _TOOL_OUTPUT = "deploy.env line 3: SERVICE_API_KEY=sk-demo-0000-not-a-real-key"
 

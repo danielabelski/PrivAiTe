@@ -14,6 +14,17 @@ from privaite.pii.entity import PIIEntity
 
 logger = logging.getLogger("privaite.pii.detector_presidio")
 
+LANG_MODEL_MAP = {
+    "en": "en_core_web_lg",
+    "fr": "fr_core_news_md",
+    "de": "de_core_news_md",
+    "es": "es_core_news_md",
+    "it": "it_core_news_md",
+    "pt": "pt_core_news_md",
+    "nl": "nl_core_news_md",
+    "ru": "ru_core_news_md",
+}
+
 
 def build_recognizers(
     lang: str,
@@ -36,6 +47,7 @@ def build_recognizers(
     them.
     """
     from privaite.pii.recognizer_context import ContextualNameRecognizer
+    from privaite.pii.recognizer_device_id import DeviceIdentifierRecognizer
     from privaite.pii.recognizer_fr_date import FrenchDateRecognizer
     from privaite.pii.recognizer_location import ContextualLocationRecognizer
     from privaite.pii.recognizer_secret import StructuredSecretRecognizer
@@ -45,6 +57,7 @@ def build_recognizers(
         FrenchDateRecognizer(supported_language=lang),
         ContextualLocationRecognizer(supported_language=lang),
         StructuredSecretRecognizer(supported_language=lang, span_cache=secret_span_cache),
+        DeviceIdentifierRecognizer(supported_language=lang),
     ]
     if russian_names:
         from privaite.pii.recognizer_ru_names import RussianNameRecognizer
@@ -72,6 +85,35 @@ def builtin_recognizer_entity_types(disabled: Sequence[str] = ()) -> set[str]:
     who switched a recognizer off.
     """
     return {t for rec in build_recognizers("en", disabled=disabled) for t in rec.supported_entities}
+
+
+def not_cards(
+    text: str, results: Sequence[tuple[str, Any]], custom_patterns: Sequence[Any]
+) -> set[tuple[int, int]]:
+    """Card-pattern spans that are an IMEI: keep the mask, correct the type.
+
+    Done before overlap resolution, where a blocked or irreversible CREDIT_CARD
+    wins on purpose, so blocking cards would otherwise keep rejecting IMEIs. An
+    operator's own CREDIT_CARD pattern is a decision, so what it matches stays a
+    card. Without the device recognizer there is no IMEI and nothing changes.
+    """
+    from privaite.pii.recognizer_custom import CustomPatternRecognizer
+    from privaite.pii.recognizer_device_id import is_card_like
+
+    cards = {(r.start, r.end) for _, r in results if r.entity_type == "CREDIT_CARD"}
+    spans = {
+        (r.start, r.end)
+        for name, r in results
+        if name == "DeviceIdentifierRecognizer"
+        and r.entity_type == "IMEI"
+        and (r.start, r.end) in cards
+        and not is_card_like(text[r.start : r.end])
+    }
+    own = [p for p in custom_patterns if p.entity_type == "CREDIT_CARD"] if spans else []
+    if own:
+        matches = CustomPatternRecognizer(own).analyze(text, ["CREDIT_CARD"], None)
+        spans -= {(m.start, m.end) for m in matches}
+    return spans
 
 
 def blank_nlp_engine(languages: Sequence[str]) -> Any:
@@ -179,15 +221,7 @@ class PresidioDetector(PIIDetector):
 
         _use_bundled_suffix_list()
 
-        lang_model_map = {
-            "en": "en_core_web_lg",
-            "fr": "fr_core_news_md",
-            "de": "de_core_news_md",
-            "es": "es_core_news_md",
-            "it": "it_core_news_md",
-            "pt": "pt_core_news_md",
-            "nl": "nl_core_news_md",
-        }
+        lang_model_map = LANG_MODEL_MAP
 
         nlp_config: dict[str, Any] = {
             "nlp_engine_name": "spacy",
@@ -213,6 +247,22 @@ class PresidioDetector(PIIDetector):
         if self.config.nlp_engine == "blank":
             nlp_engine = blank_nlp_engine([m["lang_code"] for m in nlp_config["models"]])
         else:
+            import spacy.util
+
+            missing = sorted(
+                {
+                    m["model_name"]
+                    for m in nlp_config["models"]
+                    if not spacy.util.is_package(m["model_name"])
+                }
+            )
+            if missing:
+                raise ValueError(
+                    f"spaCy model(s) not installed: {', '.join(missing)}. "
+                    "Fetch them on demand with `python -m privaite download-models` "
+                    "(or `python -m spacy download <model>`), use nlp_engine: blank, "
+                    "or narrow presidio.languages. Detection never downloads at runtime."
+                )
             provider = NlpEngineProvider(nlp_configuration=nlp_config)
             nlp_engine = provider.create_engine()
 
@@ -322,6 +372,11 @@ class PresidioDetector(PIIDetector):
                     seen_spans.add(span_key)
                     all_results.append(result)
 
+        imeis = not_cards(
+            text,
+            [(r.recognition_metadata.get("recognizer_name", ""), r) for r in all_results],
+            self._custom_patterns,
+        )
         pii_entities = []
         for result in all_results:
             span = text[result.start : result.end]
@@ -343,7 +398,9 @@ class PresidioDetector(PIIDetector):
 
             for start, end in pieces:
                 entity = PIIEntity(
-                    entity_type=result.entity_type,
+                    entity_type="IMEI"
+                    if result.entity_type == "CREDIT_CARD" and (start, end) in imeis
+                    else result.entity_type,
                     text=text[start:end],
                     start=start,
                     end=end,

@@ -109,6 +109,33 @@ def verify_command(preset: str, as_json: bool) -> None:
     raise SystemExit(0 if result.ok else 1)
 
 
+@main.command("download-models")
+@click.option("--config", "config_path", default=None, help="Path to config YAML file")
+def download_models_command(config_path: str | None) -> None:
+    """Fetch the spaCy models for the configured languages, on demand.
+
+    Detection itself never downloads at runtime; run this once when setting up
+    the spacy path (the fast foreground and nlp_engine: blank need no model).
+    """
+    import spacy.cli
+    import spacy.util
+
+    from privaite.pii.detector_presidio import LANG_MODEL_MAP
+
+    config = load_config(config_path)
+    presidio = config.pii.detectors.presidio
+    if not config.pii.enabled or not presidio.enabled or presidio.nlp_engine == "blank":
+        click.echo("No spaCy models needed (PII disabled, Presidio off, or nlp_engine: blank).")
+        return
+    models = sorted({LANG_MODEL_MAP[lang] for lang in presidio.languages if lang in LANG_MODEL_MAP})
+    for model in models:
+        if spacy.util.is_package(model):
+            click.echo(f"{model}: already installed")
+            continue
+        click.echo(f"{model}: downloading")
+        spacy.cli.download(model)
+
+
 @main.command("adaptive-import")
 @click.option("--database", required=True, type=click.Path(path_type=Path))
 @click.option("--key-file", required=True, type=click.Path(path_type=Path))

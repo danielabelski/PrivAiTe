@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `IMEI` and `ICCID`: mobile device and SIM card numbers, by prefix, length and
+  check digit, or behind the word IMEI/ICCID/SIM card. An IMEI the card pattern
+  matched is reported as `IMEI`, not `CREDIT_CARD`, so blocking or redacting cards
+  no longer rejects or makes unrestorable a tracker; an operator `custom_patterns`
+  entry for `CREDIT_CARD` keeps its type.
+- Russian personal names by default: `russian_names` turns on automatically when
+  `ru` is among the configured languages, unless set explicitly.
+
+### Changed
+- Default `presidio.languages` is now `en, ru, fr, de, es, pt`. The fast
+  foreground needs no spaCy models; the spacy path fails fast on a missing model
+  and `python -m privaite download-models` fetches the configured languages'
+  models on demand. Detection never downloads at runtime.
+
 ## [0.8.5] - 2026-12-21
 
 ### Added
