@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `GET /v1/models` adds the upstream `context_length`, `max_completion_tokens` and
+  boolean capabilities to same-name aliases, with or without gateway mode.
 - Opt-in local persistent restoration: encrypted stable mappings shared by
   proxy routes, bounded cache and per-value expiration up to seven days.
 - Opt-in gateway stage logs count known, unknown and remaining numbered
