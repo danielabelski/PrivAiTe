@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `GET /v1/models` adds the upstream `context_length`, `max_completion_tokens` and
+  boolean capabilities to same-name aliases, with or without gateway mode.
+
 ## [0.8.5] - 2026-12-21
 
 ### Added

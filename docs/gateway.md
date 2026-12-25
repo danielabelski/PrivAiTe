@@ -68,6 +68,9 @@ the caller's PrivAiTe key or other client headers. Missing or inconsistent
 provider keys, disallowed authorization, or upstream errors leave the local list
 unchanged. Other upstream models and metadata are never included.
 
+Without gateway mode the same limits are added when all `openai/<alias>`
+providers that set `api_base` share one base URL and one API key.
+
 ## Enable it
 
 ```yaml

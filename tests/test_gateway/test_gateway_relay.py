@@ -487,6 +487,50 @@ async def test_local_models_only_adds_metadata_for_matching_gateway_aliases(monk
 
 
 @pytest.mark.asyncio
+async def test_local_models_adds_limits_without_gateway_mode(monkeypatch):
+    base = "http://127.0.0.1:20128/v1"
+    params = {"api_base": base, "api_key": "router-test-key"}
+    app, upstream = _metadata_app(
+        monkeypatch,
+        [
+            ("combo", {"model": "openai/combo", **params}),
+            ("renamed", {"model": "openai/combo", **params}),
+        ],
+    )
+    app.state.config.gateway.enabled = False
+    for window in (1000000, 200000):
+        upstream.set_json({"data": [{"id": "combo", "context_length": window}]})
+        resp = await _get_models(app, "local-test-key")
+        data = {entry["id"]: entry for entry in resp.json()["data"]}
+        assert data["combo"]["context_length"] == window
+        assert "context_length" not in data["renamed"]
+    assert str(upstream.request.url) == f"{base}/models"
+    assert upstream.request.headers["authorization"] == "Bearer router-test-key"
+
+
+@pytest.mark.asyncio
+async def test_local_models_without_gateway_skips_differing_upstreams(monkeypatch):
+    app, upstream = _metadata_app(
+        monkeypatch,
+        [
+            (
+                name,
+                {
+                    "model": f"openai/{name}",
+                    "api_base": f"https://{name}.example/v1",
+                    "api_key": "k",
+                },
+            )
+            for name in ("one", "two")
+        ],
+    )
+    app.state.config.gateway.enabled = False
+    resp = await _get_models(app, "local-test-key")
+    assert [entry["id"] for entry in resp.json()["data"]] == ["one", "two"]
+    assert upstream.request is None
+
+
+@pytest.mark.asyncio
 async def test_local_models_without_matching_routes_never_contacts_upstream(monkeypatch):
     app, upstream = _metadata_app(
         monkeypatch,
