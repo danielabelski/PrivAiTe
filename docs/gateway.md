@@ -274,9 +274,19 @@ fails if this page and the code drift apart, in either direction.
 The unscanned `system` and `instructions` fields matter in practice: they are
 the agent's own prompt, and Claude Code injects your `CLAUDE.md` and project
 context there, so PII inside those reaches the provider. Keep secrets and
-personal data out of them. They are read for policy even so: both go through the
+personal data out of them, or set `gateway.scrub_system: true`. By default they
+are still read for policy: both go through the
 same `block_entities` gate, so a blocked type sitting in the agent's prompt
 rejects the request instead of being relayed.
+
+With `gateway.scrub_system: true` both fields take the same path as a message:
+rules and known signatures in the request, the detection cache, and learning in
+the background in Adaptive mode. An agent that keeps memory in its prompt no
+longer sends there what was masked in the conversation. The prompt is masked
+first, so its placeholders stay the same while the conversation grows and the
+provider's prompt cache keeps matching. The cache misses once when a newly
+learned value starts to be masked in the prompt. Tool definitions are still
+relayed verbatim.
 
 Restore covers both streaming and non-streaming responses. The same fail-closed
 policy applies: if scrubbing fails, the request is rejected and nothing is

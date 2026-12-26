@@ -105,6 +105,7 @@ scanned surface and limits: [gateway.md](gateway.md).
 gateway:
   enabled: false    # default: off, the routes do not exist
   stage_timings: false  # optional per-request timing logs (see gateway.md)
+  scrub_system: false   # true: mask the agent's own prompt too (see gateway.md)
   anthropic:
     base_url: "https://api.anthropic.com/v1"
   openai_responses:                            # beta (Codex)

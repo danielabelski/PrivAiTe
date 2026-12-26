@@ -49,6 +49,7 @@ providers:
 # gateway:
 #   enabled: true
 #   stage_timings: false                      # value-free per-request timing logs
+#   scrub_system: false                      # true: mask the agent's system prompt too
 #   count_tokens_cache:                     # off by default; exact counts only
 #     enabled: true                          # hits skip upstream auth revalidation
 #     max_entries: 4096

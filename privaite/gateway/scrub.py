@@ -1,12 +1,13 @@
 """Request scrubbing for the gateway protocols.
 
 Only content-bearing subtrees are scanned, matching the documented boundary:
-tool/function definitions, the agent's own `system`/`instructions` prompt, and
-JSON object keys are never REWRITTEN. Every scanned string still flows through
+tool/function definitions, JSON object keys and, by default, the agent's own
+`system`/`instructions` prompt are never REWRITTEN. Every scanned string still flows through
 the engine's single choke point (PIIEngine._anonymize_text) via scrub_document,
 so the block_entities gate and the fail-closed policy apply unchanged.
 
-The agent's own prompt is the one field that is read without being rewritten:
+With `gateway.scrub_system` the agent's own prompt is scrubbed like a message.
+Without it, it is the one field that is read without being rewritten:
 `system`/`instructions` go through PIIEngine.gate_document, which runs the same
 gate and discards the scrubbed copy. So block_entities rejects the whole request
 wherever the type sits, while the prompt still reaches the provider verbatim.
@@ -107,7 +108,7 @@ _BINARY_PART_TYPES = frozenset(
 
 @inference_request
 async def scrub_anthropic_request(
-    engine: PIIEngine, body: dict[str, Any]
+    engine: PIIEngine, body: dict[str, Any], *, scrub_system: bool = False
 ) -> tuple[dict[str, Any], PIIMapping]:
     """Scrub an Anthropic Messages (or count_tokens) request body.
 
@@ -117,7 +118,7 @@ async def scrub_anthropic_request(
     plaintext fields of any block type this build does not know. Untouched:
     `system`, `tools`/`tool_choice`, thinking blocks and binary media blocks.
     `system` is still gated (see gate_document): relayed verbatim, but a
-    blocked type found there rejects the request.
+    blocked type found there rejects the request. `scrub_system` masks it.
     """
     mapping = new_request_mapping()
     # The whole body, relayed parts included: a literal "<PERSON_1>" in
@@ -125,6 +126,11 @@ async def scrub_anthropic_request(
     # that number to itself (see Anonymizer._shield_literals).
     mapping.reserve(body)
     new_body = dict(body)
+    # Before the messages: its placeholder numbers must not depend on how the
+    # conversation grows, or the provider's prompt cache misses on every turn.
+    system = body.get("system")
+    if scrub_system and isinstance(system, (str, list)):
+        new_body["system"] = await _scrub_block_content(engine, system, mapping)
     messages = body.get("messages")
     if isinstance(messages, list):
         new_body["messages"] = [
@@ -133,7 +139,8 @@ async def scrub_anthropic_request(
     # The agent's own prompt is relayed as it came in, but block_entities is a
     # hard policy stop on the REQUEST: an operator who blocks a type must not
     # get a 200 just because the type sat in `system` instead of a message.
-    await engine.gate_document(body.get("system"))
+    if not scrub_system:
+        await engine.gate_document(system)
     return new_body, mapping
 
 
@@ -298,7 +305,7 @@ async def _scrub_search_result_block(
 
 @inference_request
 async def scrub_responses_request(
-    engine: PIIEngine, body: dict[str, Any]
+    engine: PIIEngine, body: dict[str, Any], *, scrub_system: bool = False
 ) -> tuple[dict[str, Any], PIIMapping]:
     """Scrub an OpenAI Responses request: `input` item by item (role message,
     tool calls and their outputs, typed actions, bare string) plus
@@ -310,6 +317,10 @@ async def scrub_responses_request(
     # Same reservation as the Anthropic path, `instructions` included.
     mapping.reserve(body)
     new_body = dict(body)
+    # First, for stable numbers: see the Anthropic path.
+    instructions = body.get("instructions")
+    if scrub_system and instructions:
+        new_body["instructions"], _ = await engine.scrub_document(instructions, mapping)
     input_value = body.get("input")
     if isinstance(input_value, str):
         if input_value:
@@ -329,7 +340,8 @@ async def scrub_responses_request(
         }
         new_body["prompt"] = new_prompt
     # Relayed verbatim, still gated: same rule as the Anthropic `system` field.
-    await engine.gate_document(body.get("instructions"))
+    if not scrub_system:
+        await engine.gate_document(instructions)
     return new_body, mapping
 
 

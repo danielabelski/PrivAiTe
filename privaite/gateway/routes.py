@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -49,9 +50,18 @@ def build_gateway_router(
     if not config.gateway.enabled:
         return None
     router = APIRouter(tags=["gateway"])
+    scrub_system = config.gateway.scrub_system
     wiring: tuple[tuple[ProtocolSpec, GatewayUpstreamConfig, ScrubFn], ...] = (
-        (ANTHROPIC_MESSAGES, config.gateway.anthropic, scrub_anthropic_request),
-        (OPENAI_RESPONSES, config.gateway.openai_responses, scrub_responses_request),
+        (
+            ANTHROPIC_MESSAGES,
+            config.gateway.anthropic,
+            partial(scrub_anthropic_request, scrub_system=scrub_system),
+        ),
+        (
+            OPENAI_RESPONSES,
+            config.gateway.openai_responses,
+            partial(scrub_responses_request, scrub_system=scrub_system),
+        ),
     )
     for spec, upstream, scrub in wiring:
         for local_path, upstream_path in spec.routes:

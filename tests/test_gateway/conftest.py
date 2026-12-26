@@ -97,6 +97,7 @@ def make_gateway_app(
     count_cache: bool = False,
     stage_timings: bool = False,
     detection_cache: bool = False,
+    scrub_system: bool = False,
 ):
     config = PrivAiTeConfig(
         server=ServerConfig(host="127.0.0.1", port=8400),
@@ -114,6 +115,7 @@ def make_gateway_app(
             {
                 "enabled": gateway_enabled,
                 "stage_timings": stage_timings,
+                "scrub_system": scrub_system,
                 **({"count_tokens_cache": {"enabled": True}} if count_cache else {}),
             }
         ),

@@ -621,6 +621,9 @@ class CountTokensCacheConfig(StrictModel):
 class GatewayConfig(StrictModel):
     enabled: bool = False
     stage_timings: bool = False
+    # Mask the agent's own prompt (Anthropic `system`, Responses `instructions`)
+    # like the messages; off, it is relayed verbatim and only gated.
+    scrub_system: bool = False
     count_tokens_cache: CountTokensCacheConfig = Field(default_factory=CountTokensCacheConfig)
     anthropic: GatewayUpstreamConfig = Field(
         default_factory=lambda: GatewayUpstreamConfig(base_url="https://api.anthropic.com/v1")
