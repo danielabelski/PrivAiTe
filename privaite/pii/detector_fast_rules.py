@@ -77,6 +77,7 @@ class FastRulesDetector(PIIDetector):
                 if index and recognizer.name not in {
                     "ContextualNameRecognizer",
                     "DeviceIdentifierRecognizer",
+                    "LicensePlateRecognizer",
                 }:
                     continue
                 self._recognizers.append(recognizer)
@@ -98,6 +99,7 @@ class FastRulesDetector(PIIDetector):
                 "ContextualNameRecognizer",
                 "RussianNameRecognizer",
                 "DeviceIdentifierRecognizer",
+                "LicensePlateRecognizer",
                 "CustomPatternRecognizer",
             }
             if not own and configured and not configured.intersection(types):

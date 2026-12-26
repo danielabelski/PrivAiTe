@@ -665,8 +665,8 @@ first language's spaCy NER.
 ## Built-in recognizers
 
 On top of Presidio's own recognizers, PrivAiTe registers a few of its own:
-contextual names, contextual locations, structured secrets, dates and device
-identifiers (`IMEI`, `ICCID`). Two things about them are worth knowing, because
+contextual names, contextual locations, structured secrets, dates, device
+identifiers (`IMEI`, `ICCID`) and licence plates (`LICENSE_PLATE`). Two things about them are worth knowing, because
 neither is obvious from the config:
 
 **The `entities` allowlist does not scope them.** It scopes Presidio's own
@@ -696,7 +696,7 @@ pii:
 
 Accepted names: `ContextualNameRecognizer`, `FrenchDateRecognizer`,
 `ContextualLocationRecognizer`, `StructuredSecretRecognizer`,
-`DeviceIdentifierRecognizer`. The list is empty by default, so secret and
+`DeviceIdentifierRecognizer`, `LicensePlateRecognizer`. The list is empty by default, so secret and
 contextual detection keep working unless you say otherwise. Disabling one also narrows what `block_entities` considers
 enforceable, so a rule that only that recognizer could satisfy is refused at
 boot rather than never firing. An unrecognized name is refused when the config

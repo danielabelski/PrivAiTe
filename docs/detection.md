@@ -386,6 +386,28 @@ the IMEI unrestorable. A real payment card (16 digits, or 15 starting like Amex
 `disabled_recognizers: ["DeviceIdentifierRecognizer"]`; block `IMEI`/`ICCID` to
 keep rejecting them.
 
+## Licence plates
+
+A licence plate leads to the vehicle's owner, so it is reported as
+`LICENSE_PLATE`. Fixed rules do this in the request path; no model reads plates
+for this rule, and the adaptive learner skips every plate the rule found.
+
+- **Distinctive national formats** are found anywhere: France and Italy
+  (`AB-123-CD`), Russia, Ukraine, Belarus, Kazakhstan, Germany (`B-XY 4821`),
+  the United Kingdom, Portugal (`AA-12-BB`), Brazil (`ABC1D23`) and Serbia.
+- **Ambiguous formats** need words for a plate within 60 characters: Spain
+  (`1234 BCD` reads like `2036 GMT`), old Brazilian plates (`ABC-1234` reads like
+  a ticket number), the Netherlands, older Portuguese plates, and compact or
+  shortened forms of the formats above.
+- **Any other plate**, custom ones and countries not listed (the United States,
+  Poland), has to follow such words directly: `license plate: K1NG 77`. A
+  lowercase phrase counts only in typographic quotes.
+
+The words are English ("license plate", "plate number", `license_plate`) or
+belong to a configured language (de, es, fr, it, nl, pt, ru). A plate found only
+by its words stays visible where the text repeats it without them. Switch the
+rule off with `disabled_recognizers: ["LicensePlateRecognizer"]`.
+
 ## Experimental model evaluation
 
 The [Privy and Kiji benchmark](https://github.com/crp4222/privaite-bench/blob/a56a91c/KIJI_PRIVY.md)

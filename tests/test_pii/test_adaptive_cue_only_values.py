@@ -79,6 +79,33 @@ async def test_later_mention_without_the_cue_is_masked(
         await engine.shutdown()
 
 
+async def test_licence_plate_is_never_learned(tmp_path, fake_model):
+    (tmp_path / "key").write_bytes(b"k" * 32)
+    fake_model.value = "K1NG 77"
+    engine = PIIEngine(
+        PIIConfig.model_validate(
+            {
+                "preset": "minilm",
+                "detectors": {"presidio": {"languages": ["en"], "nlp_engine": "blank"}},
+                "adaptive": {
+                    "enabled": True,
+                    "pre_scan": False,
+                    "database": str(tmp_path / "signatures.db"),
+                    "key_file": str(tmp_path / "key"),
+                },
+            }
+        )
+    )
+    await engine.initialize()
+    try:
+        masked, _ = await engine.scrub_document("The license plate is K1NG 77.")
+        assert "K1NG 77" not in masked
+        await engine._learner.drain()
+        assert engine._learner.learned == 0
+    finally:
+        await engine.shutdown()
+
+
 async def test_queue_producer_leaves_cue_only_values_uncovered(tmp_path):
     text = f"IMEI {CUED_IMEI}, IMEI {IMEI}"
     spans = [

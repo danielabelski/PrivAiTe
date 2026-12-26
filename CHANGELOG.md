@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
   matched is reported as `IMEI`, not `CREDIT_CARD`, so blocking or redacting cards
   no longer rejects or makes unrestorable a tracker; an operator `custom_patterns`
   entry for `CREDIT_CARD` keeps its type.
+- `LICENSE_PLATE`: vehicle licence plates by national format, without a model.
+  Distinctive formats are found anywhere, ambiguous and custom ones only next to
+  words for a plate in English or a configured language. Plates are never learned.
 - Russian personal names by default: `russian_names` turns on automatically when
   `ru` is among the configured languages, unless set explicitly.
 - A startup warning names the labels that a configured `label_mapping` leaves out
