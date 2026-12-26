@@ -205,7 +205,9 @@ async def test_presidio_validates_domains_with_the_bundled_suffix_list(monkeypat
 
     monkeypatch.setattr(requests.sessions.Session, "request", no_network)
 
-    detector = PresidioDetector(PIIConfig(preset="light").detectors.presidio)
+    presidio = PIIConfig(preset="light").detectors.presidio
+    presidio.languages = ["en"]
+    detector = PresidioDetector(presidio)
     await detector.initialize()
 
     assert tld_module.TLD_EXTRACTOR.suffix_list_urls == ()

@@ -51,7 +51,7 @@ docker run --rm \
 ```text
   value                                          where                  direct   proxied
   Marie Dupont                                   message text             LEAK     clean
-  marie.dupont@example.invalid                   tool-call argument       LEAK     clean
+  marie.dupont@example.com                       tool-call argument       LEAK     clean
   4111 1111 1111 1111                            tool-call argument       LEAK     clean
   SERVICE_API_KEY=sk-demo-0000-not-a-real-key    tool output              LEAK     clean
 RESULT: PASSED, every planted value was replaced before the request left.

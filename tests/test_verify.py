@@ -36,14 +36,14 @@ def test_the_payload_carries_pii_in_the_three_agent_places():
         assert value in serialized, f"{value!r} is not actually planted in the payload"
 
     arguments = payload["messages"][1]["tool_calls"][0]["function"]["arguments"]
-    assert "marie.dupont@example.invalid" in arguments
+    assert "marie.dupont@example.com" in arguments
     assert json.loads(arguments)
 
 
 def test_planted_values_are_unusable():
     """This text lands in terminals, screenshots and issue reports."""
     values = " ".join(v for v, _t, _w in PLANTED)
-    assert ".invalid" in values  # reserved TLD, can never resolve
+    assert "example.com" in values  # reserved domain (RFC 2606), not a real address
     assert "not-a-real-key" in values
     assert "4111 1111 1111 1111" in values  # the published test card number
 

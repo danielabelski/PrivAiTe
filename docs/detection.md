@@ -364,6 +364,26 @@ the synthetic fixture is not a new live-agent measurement.
 The [regression replay report](https://github.com/crp4222/privaite-bench/blob/main/agent_workflow/STRUCTURED_SECRETS.md)
 contains the before/after counts, individual timings and reproduction commands.
 
+## Device identifiers (IMEI, ICCID)
+
+IMEI (mobile device) and ICCID (SIM card) numbers are personal data: they tie a
+device or a SIM to a subscriber. A rule of their own reports them by prefix,
+length and Luhn check digit — IMEI is 15 digits starting with a reporting-body
+prefix no 15-digit payment card uses (01/35/86/91/98/99), ICCID is 19–20 digits
+starting with 89 — or behind the word IMEI/ICCID/SIM card for other prefixes and
+the 14/16-digit forms. A candidate gate keeps the rules free on text without
+such a number.
+
+Presidio's card pattern accepts 15 digits that start with 3 and pass Luhn, which
+fits every IMEI starting with 35. Such a span is reported as `IMEI`, not
+`CREDIT_CARD`: the mask is unchanged, only the type, so `block_entities:
+["CREDIT_CARD"]` no longer rejects a tracker and redacting cards no longer makes
+the IMEI unrestorable. A real payment card (16 digits, or 15 starting like Amex
+34/37) stays `CREDIT_CARD`, and an operator `custom_patterns` entry for
+`CREDIT_CARD` keeps its type. Switch the rule off with
+`disabled_recognizers: ["DeviceIdentifierRecognizer"]`; block `IMEI`/`ICCID` to
+keep rejecting them.
+
 ## Experimental model evaluation
 
 The [Privy and Kiji benchmark](https://github.com/crp4222/privaite-bench/blob/a56a91c/KIJI_PRIVY.md)

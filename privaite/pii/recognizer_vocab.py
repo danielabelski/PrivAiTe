@@ -24,7 +24,18 @@ from collections.abc import Mapping, Sequence
 
 # The languages PrivAiTe can configure Presidio for (spaCy models exist for
 # these). A key outside this set would be silently dead vocabulary.
-SUPPORTED_LANGUAGES = frozenset({"de", "en", "es", "fr", "it", "nl", "pt"})
+SUPPORTED_LANGUAGES = frozenset({"de", "en", "es", "fr", "it", "nl", "pt", "ru"})
+
+IS_WORDS = {
+    "de": r"ist|sind|lautet|lauten",
+    "en": r"is|are|was|were",
+    "es": r"es|son",
+    "fr": r"est|sont",
+    "it": r"è|e'|sono",
+    "nl": r"is|zijn",
+    "pt": r"é|são",
+    "ru": r"есть|это",
+}
 
 
 class LanguagePatterns:

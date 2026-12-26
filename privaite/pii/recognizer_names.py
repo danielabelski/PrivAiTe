@@ -14,5 +14,6 @@ BUILTIN_RECOGNIZER_NAMES = frozenset(
         "FrenchDateRecognizer",
         "ContextualLocationRecognizer",
         "StructuredSecretRecognizer",
+        "DeviceIdentifierRecognizer",
     }
 )

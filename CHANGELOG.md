@@ -9,6 +9,19 @@ All notable changes to this project are documented here. The format follows
 ### Added
 - `GET /v1/models` adds the upstream `context_length`, `max_completion_tokens` and
   boolean capabilities to same-name aliases, with or without gateway mode.
+- `IMEI` and `ICCID`: mobile device and SIM card numbers, by prefix, length and
+  check digit, or behind the word IMEI/ICCID/SIM card. An IMEI the card pattern
+  matched is reported as `IMEI`, not `CREDIT_CARD`, so blocking or redacting cards
+  no longer rejects or makes unrestorable a tracker; an operator `custom_patterns`
+  entry for `CREDIT_CARD` keeps its type.
+- Russian personal names by default: `russian_names` turns on automatically when
+  `ru` is among the configured languages, unless set explicitly.
+
+### Changed
+- Default `presidio.languages` is now `en, ru, fr, de, es, pt`. The fast
+  foreground needs no spaCy models; the spacy path fails fast on a missing model
+  and `python -m privaite download-models` fetches the configured languages'
+  models on demand. Detection never downloads at runtime.
 
 ## [0.8.5] - 2026-12-21
 

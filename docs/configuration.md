@@ -635,36 +635,39 @@ detection that lies inside such an address is let through, and reported under
 
 ## Languages
 
-7 languages supported with spaCy NER and contextual patterns: FR, EN, DE, ES, IT
-(benchmarked), plus PT and NL (best-effort, not yet in the benchmark).
+8 languages supported with spaCy NER and contextual patterns: EN, FR, DE, ES, IT
+(benchmarked), plus PT, NL and RU (best-effort, not yet in the benchmark).
+Russian personal names are covered by morphology (`russian_names`, on by
+default when `ru` is configured).
 
 ```yaml
 pii:
   detectors:
     presidio:
-      languages: ["fr", "en"]  # the default; add "de", "es", etc.
+      languages: ["en", "ru", "fr", "de", "es", "pt"]  # the default
 ```
 
-Each language needs its spaCy model: `python -m spacy download de_core_news_md`.
-The default list is `["fr", "en"]`, so a fresh install fetches `fr_core_news_md`
-on first boot if it is missing; set `languages: ["en"]` for an English-only,
-no-surprise-download setup.
+Each language needs its spaCy model on the `spacy` path. Fetch them on demand
+with `python -m privaite download-models` (or `python -m spacy download
+de_core_news_md` individually). Detection never downloads at runtime: a missing
+model fails fast at startup with guidance. The fast foreground
+(`adaptive.foreground_profile: fast`) and `nlp_engine: blank` load no spaCy
+model at all.
 
 The order matters. Pattern recognizers and the contextual rules run for every
 listed language, but spaCy's statistical NER is kept only for the first one:
 a model reading text in another language produced false positives, such as
 "résumer" taken for a person. Put the language of most of your traffic first.
-With the default `["fr", "en"]`, English text gets no spaCy names; the `onnx`
-preset finds them with its own model, `light` does not ("I am Marie Dupont"
-is missed there). An English-first list fixes that for `light`, at the cost of
-the English model's guesses on French text ("Peux-tu" or "Python" as
-organizations).
+The default is English-first, so English text gets spaCy names; the `onnx`
+preset finds names with its own model in any language, `light` relies on the
+first language's spaCy NER.
 
 ## Built-in recognizers
 
 On top of Presidio's own recognizers, PrivAiTe registers a few of its own:
-contextual names, contextual locations, structured secrets and dates. Two things
-about them are worth knowing, because neither is obvious from the config:
+contextual names, contextual locations, structured secrets, dates and device
+identifiers (`IMEI`, `ICCID`). Two things about them are worth knowing, because
+neither is obvious from the config:
 
 **The `entities` allowlist does not scope them.** It scopes Presidio's own
 recognizers to the types the preset trusts them for; ours are exempt, otherwise
@@ -692,9 +695,9 @@ pii:
 ```
 
 Accepted names: `ContextualNameRecognizer`, `FrenchDateRecognizer`,
-`ContextualLocationRecognizer`, `StructuredSecretRecognizer`. The list is empty
-by default, so secret and contextual detection keep working unless you say
-otherwise. Disabling one also narrows what `block_entities` considers
+`ContextualLocationRecognizer`, `StructuredSecretRecognizer`,
+`DeviceIdentifierRecognizer`. The list is empty by default, so secret and
+contextual detection keep working unless you say otherwise. Disabling one also narrows what `block_entities` considers
 enforceable, so a rule that only that recognizer could satisfy is refused at
 boot rather than never firing. An unrecognized name is refused when the config
 loads, so a typo cannot leave you believing a recognizer is off while it is
@@ -705,8 +708,8 @@ propagation of the credentials it identifies (see
 These recognizers carry vocabulary, and vocabulary follows the language they are
 built for: a French deployment gets the French cues, an Italian one the Italian
 cues. Configure every language your traffic actually uses (the default is
-`["fr", "en"]`), because a cue written in a language you did not configure will
-not fire.
+`["en", "ru", "fr", "de", "es", "pt"]`), because a cue written in a language you
+did not configure will not fire.
 
 ## Detector model revisions
 
@@ -795,6 +798,9 @@ pii:
     presidio:
       nlp_engine: spacy      # spacy (default), blank
 ```
+
+Fetch the spaCy models for the configured languages once, on demand:
+`python -m privaite download-models`. Detection never downloads at runtime.
 
 `backend`: `onnx` is the fp32 export and gives exactly the trained model's
 spans; `onnx_int8` is 4 times smaller and about twice as fast on CPU, for a
@@ -885,7 +891,7 @@ default.
 pii:
   detectors:
     presidio:
-      russian_names: true           # default: false
+      russian_names: true           # default: true when ru is configured, else false
 ```
 
 Adds a recognizer that tags Russian given names, surnames and patronymics in

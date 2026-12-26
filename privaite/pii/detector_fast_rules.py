@@ -19,13 +19,17 @@ from privaite.config.schema import PresidioDetectorConfig
 from privaite.pii.boundaries import refine_boundary
 from privaite.pii.cache import DetectionCache
 from privaite.pii.detector_base import PIIDetector
-from privaite.pii.detector_presidio import _use_bundled_suffix_list, build_recognizers
+from privaite.pii.detector_presidio import (
+    _use_bundled_suffix_list,
+    build_recognizers,
+    not_cards,
+)
 from privaite.pii.entity import PIIEntity
 from privaite.pii.recognizer_fast_network import install_fast_network_gates
 
 # International numbers only: local number formats need contextual analysis.
 _INTERNATIONAL_PHONE = re.compile(r"(?<![\w+])\+[1-9](?:[ .()-]{0,2}[0-9]){7,14}(?![0-9])")
-_LANGUAGES = frozenset({"en", "fr", "de", "es", "it", "pt", "nl"})
+_LANGUAGES = frozenset({"en", "fr", "de", "es", "it", "pt", "nl", "ru"})
 
 
 class FastRulesDetector(PIIDetector):
@@ -70,7 +74,10 @@ class FastRulesDetector(PIIDetector):
             ):
                 if recognizer.name in {"ContextualLocationRecognizer", "FrenchDateRecognizer"}:
                     continue
-                if index and recognizer.name != "ContextualNameRecognizer":
+                if index and recognizer.name not in {
+                    "ContextualNameRecognizer",
+                    "DeviceIdentifierRecognizer",
+                }:
                     continue
                 self._recognizers.append(recognizer)
         self._ready = True
@@ -82,6 +89,7 @@ class FastRulesDetector(PIIDetector):
 
     def _detect(self, text: str) -> list[PIIEntity]:
         configured = set(self.config.entities or ())
+        matches: list[tuple[str, Any]] = []
         results = []
         for recognizer in self._recognizers:
             types = recognizer.supported_entities
@@ -89,6 +97,7 @@ class FastRulesDetector(PIIDetector):
                 "StructuredSecretRecognizer",
                 "ContextualNameRecognizer",
                 "RussianNameRecognizer",
+                "DeviceIdentifierRecognizer",
                 "CustomPatternRecognizer",
             }
             if not own and configured and not configured.intersection(types):
@@ -101,19 +110,22 @@ class FastRulesDetector(PIIDetector):
                     "PERSON",
                 }:
                     continue
-                entity = PIIEntity(
-                    match.entity_type,
-                    text[match.start : match.end],
-                    match.start,
-                    match.end,
-                    match.score,
-                    self.name,
-                )
-                results.append(
-                    entity
-                    if recognizer.name == "CustomPatternRecognizer"
-                    else refine_boundary(text, entity)
-                )
+                matches.append((recognizer.name, match))
+        imeis = not_cards(text, matches, self._custom_patterns)
+        for name, match in matches:
+            entity = PIIEntity(
+                "IMEI"
+                if match.entity_type == "CREDIT_CARD" and (match.start, match.end) in imeis
+                else match.entity_type,
+                text[match.start : match.end],
+                match.start,
+                match.end,
+                match.score,
+                self.name,
+            )
+            results.append(
+                entity if name == "CustomPatternRecognizer" else refine_boundary(text, entity)
+            )
         if (not configured or "PHONE_NUMBER" in configured) and "+" in text:
             for match in _INTERNATIONAL_PHONE.finditer(text):
                 try:
