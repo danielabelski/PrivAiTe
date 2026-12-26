@@ -291,6 +291,30 @@ class PIIEngine:
                 ", ".join(named),
             )
 
+    def _warn_unmapped_labels(self) -> None:
+        """A configured label_mapping replaces the default one, so a forgotten or
+        misspelled label silently stops being masked. Other models are not judged:
+        their labels are not known here."""
+        for name in ("minilm", "onnx", "mlmodel", "bert_ner", "gliner"):
+            cfg = getattr(self.config.detectors, name)
+            default = type(cfg)()
+            if (
+                not cfg.enabled
+                or cfg.model_name != default.model_name
+                or "label_mapping" not in cfg.model_fields_set
+            ):
+                continue
+            known = set(cfg.labels if name == "gliner" else default.label_mapping)
+            missing = sorted(label for label in known if not cfg.label_mapping.get(label))
+            unknown = sorted(set(cfg.label_mapping) - known)
+            if missing or unknown:
+                logger.warning(
+                    "%s.label_mapping differs from the model's labels; not masked: %s; unknown: %s",
+                    name,
+                    ", ".join(missing) or "none",
+                    ", ".join(unknown) or "none",
+                )
+
     async def initialize(self) -> None:
         self._ready = False
         self.config.validate_adaptive()
@@ -304,6 +328,7 @@ class PIIEngine:
         # or load is paid for.
         self._validate_block_entities()
         self._warn_allow_list_on_blocked_types()
+        self._warn_unmapped_labels()
         if self.config.detectors.dictionary.enabled:
             from privaite.pii.detector_dictionary import DictionaryDetector
 

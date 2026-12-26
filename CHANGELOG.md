@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format follows
   entry for `CREDIT_CARD` keeps its type.
 - Russian personal names by default: `russian_names` turns on automatically when
   `ru` is among the configured languages, unless set explicitly.
+- A startup warning names the labels that a configured `label_mapping` leaves out
+  (they are not masked) or that the built-in model does not have.
+- The adaptive learner also learns an IMEI or ICCID that the rules find only
+  behind its word, so a later mention without the word can be masked.
 
 ### Changed
 - Default `presidio.languages` is now `en, ru, fr, de, es, pt`. The fast

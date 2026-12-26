@@ -17,6 +17,7 @@ from privaite.pii.allow_list import AllowRule, content_address_spans, in_content
 from privaite.pii.detector_base import PIIDetector
 from privaite.pii.entity import PIIEntity
 from privaite.pii.learning_queue import DiskLearningQueue, Job, QueueResult
+from privaite.pii.recognizer_device_id import is_iccid, is_imei
 from privaite.pii.signatures import SignatureStore
 
 logger = logging.getLogger(__name__)
@@ -36,6 +37,19 @@ class _Pending:
     remembered: tuple[tuple[int, int], ...]
     size: int
     queued_at: float
+
+
+def _coverage(effective_spans: Sequence[PIIEntity]) -> tuple[tuple[int, int], ...]:
+    """Covered spans, without device numbers that the rules find only next to
+    their cue: those must be learned, or a later mention without it leaks."""
+    return tuple(
+        sorted(
+            (e.start, e.end)
+            for e in effective_spans
+            if not (e.entity_type == "IMEI" and not is_imei(e.text))
+            and not (e.entity_type == "ICCID" and not is_iccid(e.text))
+        )
+    )
 
 
 def _covers(current: tuple[tuple[int, int], ...], previous: tuple[tuple[int, int], ...]) -> bool:
@@ -94,7 +108,7 @@ class AdaptiveQueueProducer:
     ) -> bool:
         if not self._learning_enabled():
             return False
-        coverage = tuple(sorted((e.start, e.end) for e in effective_spans))
+        coverage = _coverage(effective_spans)
         digest = self.queue.digest(text, language, coverage)
         # A signature commit may extend coverage on an exact replay. The
         # previous job already learns all those gaps. Retain only a bounded
@@ -312,7 +326,7 @@ class AdaptiveLearner:
         settings = self._settings() if self._settings else None
         if (key, settings) in self._learned_jobs:
             return "duplicate"
-        coverage = tuple(sorted((e.start, e.end) for e in effective_spans))
+        coverage = _coverage(effective_spans)
         try:
             result = await asyncio.to_thread(disk.put, text, language, coverage, key)
         except Exception:
@@ -356,7 +370,7 @@ class AdaptiveLearner:
             settings = self._settings() if self._settings else None
             if (key, settings) in self._learned_jobs:
                 return False
-        coverage = tuple(sorted((e.start, e.end) for e in effective_spans))
+        coverage = _coverage(effective_spans)
         self._pending.add(key)
         self._pending_bytes += cost
         self.accepted += 1

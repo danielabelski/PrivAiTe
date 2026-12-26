@@ -371,7 +371,9 @@ device or a SIM to a subscriber. A rule of their own reports them by prefix,
 length and Luhn check digit — IMEI is 15 digits starting with a reporting-body
 prefix no 15-digit payment card uses (01/35/86/91/98/99), ICCID is 19–20 digits
 starting with 89 — or behind the word IMEI/ICCID/SIM card for other prefixes and
-the 14/16-digit forms. A candidate gate keeps the rules free on text without
+the 14/16-digit forms. In Adaptive mode a number found only behind such a word is
+still offered to the learner, so that later mentions without the word can be
+masked too. A candidate gate keeps the rules free on text without
 such a number.
 
 Presidio's card pattern accepts 15 digits that start with 3 and pass Luhn, which

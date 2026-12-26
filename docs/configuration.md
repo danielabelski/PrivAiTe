@@ -794,7 +794,8 @@ pii:
       onnx_window_workers: 1  # shared parallel window workers; 1 = sequential
       onnx_allow_spinning: true  # false reduces CPU use while waiting
       score_threshold: 0.0   # the evaluated argmax decoding; raise to mask less
-      # label_mapping: drop a type to stop masking it, rename one to change its placeholder
+      # label_mapping: drop a type to stop masking it, rename one to change its placeholder;
+      # it replaces the default mapping, and startup warns about missing or unknown labels
     presidio:
       nlp_engine: spacy      # spacy (default), blank
 ```
