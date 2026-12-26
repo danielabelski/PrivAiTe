@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator, Iterable, Mapping
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
 from fastapi.responses import JSONResponse
@@ -62,8 +63,13 @@ _STRIP_RESPONSE_HEADERS = frozenset(
 
 
 def create_gateway_client() -> httpx.AsyncClient:
+    # The client is shared by every caller: a stored provider cookie would be sent
+    # with another caller's request. Callers keep and send their own cookies.
     return httpx.AsyncClient(
-        timeout=UPSTREAM_TIMEOUT, limits=UPSTREAM_LIMITS, follow_redirects=False
+        timeout=UPSTREAM_TIMEOUT,
+        limits=UPSTREAM_LIMITS,
+        follow_redirects=False,
+        cookies=CookieJar(policy=DefaultCookiePolicy(allowed_domains=[])),
     )
 
 

@@ -32,6 +32,11 @@ All notable changes to this project are documented here. The format follows
   and `python -m privaite download-models` fetches the configured languages'
   models on demand. Detection never downloads at runtime.
 
+### Fixed
+- Gateway: the shared upstream client no longer stores provider cookies, which it
+  sent with later requests of other callers. Cookies sent by the caller and
+  `Set-Cookie` in the response are still relayed.
+
 ## [0.8.5] - 2026-12-21
 
 ### Added
