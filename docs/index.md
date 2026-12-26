@@ -175,7 +175,7 @@ Or pip:
 
 ```bash
 pip install privaite
-python -m spacy download en_core_web_lg
+python -m privaite download-models
 ```
 
 Then point your client at `http://localhost:8400/v1` with the key you chose. The

@@ -22,7 +22,11 @@ COPY privaite/ privaite/
 RUN pip install --no-cache-dir .
 
 RUN python -m spacy download en_core_web_lg && \
-    python -m spacy download fr_core_news_md
+    python -m spacy download ru_core_news_md && \
+    python -m spacy download fr_core_news_md && \
+    python -m spacy download de_core_news_md && \
+    python -m spacy download es_core_news_md && \
+    python -m spacy download pt_core_news_md
 
 # Run as a non-root user. Created BEFORE the model prefetch below so the Hugging
 # Face cache is written into a directory that user owns; otherwise the container

@@ -8,8 +8,7 @@ Thanks for your interest in contributing!
 git clone https://github.com/crp4222/PrivAiTe.git
 cd PrivAiTe
 pip install -e ".[dev]"
-python -m spacy download en_core_web_lg
-python -m spacy download fr_core_news_md
+python -m privaite download-models
 ```
 
 ## Running tests

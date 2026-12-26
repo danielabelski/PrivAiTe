@@ -71,7 +71,7 @@ docker run -d -p 8400:8400 \
 **pip:** the same proxy with the same shipped config, which exposes `gpt-4o-mini` and `gpt-4o`.
 ```bash
 python -m pip install --upgrade "privaite>=0.8.5"
-python -m spacy download en_core_web_lg && python -m spacy download fr_core_news_md
+python -m privaite download-models
 curl -fsSLO https://raw.githubusercontent.com/crp4222/PrivAiTe/v0.8.5/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
