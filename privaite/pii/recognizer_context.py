@@ -11,6 +11,10 @@ _NAME_GROUP = r"(?P<name>[A-ZÀ-Ÿa-zà-ÿ][\w'-]*(?:\s+[A-ZÀ-Ÿa-zà-ÿ][\w'-]
 # Same group, first letter capitalised. Used behind the weak cues below, which
 # are compiled case-sensitively for that reason.
 _NAME_GROUP_CAPITALISED = r"(?P<name>[A-ZÀ-Ÿ][\w'-]*(?:\s+[A-ZÀ-Ÿa-zà-ÿ][\w'-]*){0,4})"
+# "Меня зовут" also means "I am being called", so the name needs a capital.
+_RU_INTRO = (
+    r"(?i:меня\s+зовут|мо[её]\s+имя)[\s:–—-]+(?P<name>[А-ЯЁA-Z][\w-]*(?:\s+[А-ЯЁA-Z][\w-]*){0,3})"
+)
 
 # Cues that announce a name explicitly ("my name is", "je m'appelle"). What
 # follows one is a name whatever its casing, so these accept a lowercase name:
@@ -81,7 +85,9 @@ def _patterns_for(lang: str) -> list[str]:
     return patterns
 
 
-NAME_PATTERNS = LanguagePatterns({lang: _patterns_for(lang) for lang in _LANGUAGES})
+NAME_PATTERNS = LanguagePatterns(
+    {**{lang: _patterns_for(lang) for lang in _LANGUAGES}, "ru": [_RU_INTRO]}
+)
 
 # Stop words cut a match short, so they only ever reduce what is masked: unlike
 # the cues above, unioning them across languages stays on the safe side.

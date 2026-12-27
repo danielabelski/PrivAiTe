@@ -200,6 +200,11 @@ class PIIEngine:
         # They follow the Presidio detector: switched off with it, or by name.
         self._secret_rules: Any = None
         presidio = config.detectors.presidio
+        self._gov_id_rules: Any = None
+        if presidio.enabled and "GovernmentIdRecognizer" not in presidio.disabled_recognizers:
+            from privaite.pii.recognizer_gov_id import GovernmentIdRecognizer
+
+            self._gov_id_rules = GovernmentIdRecognizer()
         if presidio.enabled and "StructuredSecretRecognizer" not in presidio.disabled_recognizers:
             from privaite.pii.recognizer_secret import StructuredSecretRecognizer
 
@@ -723,10 +728,10 @@ class PIIEngine:
     def _with_known_values(
         self, text: str, entities: list[PIIEntity], mapping: PIIMapping
     ) -> list[PIIEntity]:
-        """Add the copies of already identified credentials (and, with
-        propagate_names, names) that no detector reported.
+        """Add the copies of already identified credentials and national
+        numbers (and, with propagate_names, names) that no detector reported.
 
-        A value qualifies when a structured secret rule matches it and a detection
+        A value qualifies when one of those rules matches it and a detection
         covers that match, in this text or in one scrubbed earlier in the request.
         A copy enters the usual overlap resolution: the span is the union of every
         detection it touches, so no part of the value is left out, and the
@@ -743,6 +748,10 @@ class PIIEngine:
             value = text[match.start : match.end]
             if _token_shaped(value) and any_covers(match.start, match.end):
                 mapping.remember(value, match.entity_type)
+        found_id = self._gov_id_rules and any(e.entity_type == "GOV_ID" for e in entities)
+        for match in self._gov_id_rules.analyze(text, ["GOV_ID"]) if found_id else ():
+            if any_covers(match.start, match.end):
+                mapping.remember(text[match.start : match.end], match.entity_type)
         copies: list[PIIEntity] = []
         type_covers: dict[str, Callable[[int, int], bool]] = {}
         for value, entity_type in mapping.known_values().items():

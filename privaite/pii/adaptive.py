@@ -18,6 +18,7 @@ from privaite.pii.detector_base import PIIDetector
 from privaite.pii.entity import PIIEntity
 from privaite.pii.learning_queue import DiskLearningQueue, Job, QueueResult
 from privaite.pii.recognizer_device_id import is_iccid, is_imei
+from privaite.pii.recognizer_gov_id import is_distinctive_id
 from privaite.pii.signatures import SignatureStore
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ class _Pending:
 
 
 def _coverage(effective_spans: Sequence[PIIEntity]) -> tuple[tuple[int, int], ...]:
-    """Covered spans, without device numbers that the rules find only next to
+    """Covered spans, without numbers that the rules find only next to
     their cue: those must be learned, or a later mention without it leaks."""
     return tuple(
         sorted(
@@ -48,6 +49,7 @@ def _coverage(effective_spans: Sequence[PIIEntity]) -> tuple[tuple[int, int], ..
             for e in effective_spans
             if not (e.entity_type == "IMEI" and not is_imei(e.text))
             and not (e.entity_type == "ICCID" and not is_iccid(e.text))
+            and not (e.entity_type == "GOV_ID" and not is_distinctive_id(e.text))
         )
     )
 

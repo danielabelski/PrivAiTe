@@ -34,7 +34,8 @@ This is [danielabelski/PrivAiTe](https://github.com/danielabelski/PrivAiTe), a f
 
 - **More secret formats.** DigitalOcean, SendGrid, Slack app, Yandex Cloud (IAM, OAuth, API key), Tavily, Groq and NVIDIA keys, AWS temporary key ids, and `passphrase` fields, each recognized by its prefix and length.
 - **Russian names in every case form** (`pii.detectors.presidio.russian_names`), from the pymorphy3 dictionary: given names, surnames and patronymics the models miss in oblique cases.
-- **A dictionary detector** (`pii.detectors.dictionary`): names and places from a TSV file matched in one pass. A name counts only as two or more adjacent capitalised dictionary words, so a list of first names and surnames masks full names without masking ordinary words. A ready-made list of 34,304 first names and surnames from Europe, Russia and the Balkans, Serbian in both scripts, ships in [`dictionaries/`](https://github.com/danielabelski/PrivAiTe/tree/main/dictionaries).
+- **A dictionary detector** (`pii.detectors.dictionary`): names and places from a TSV file matched in one pass. A name counts only as two or more adjacent capitalised dictionary words, so a list of first names and surnames masks full names without masking ordinary words. A ready-made list of 68,119 first names and surnames from Europe, Russia and the Balkans, Serbian in both scripts and every case form, ships in [`dictionaries/`](https://github.com/danielabelski/PrivAiTe/tree/main/dictionaries).
+- **National numbers by rule**: Russian INN and SNILS and the Serbian JMBG are masked at their first mention, without a model.
 - **Name propagation** (`pii.propagate_names`): a name found once is masked wherever the rest of the request repeats it, and each of its words too.
 - **No control character blocks a request.** The MiniLM tokenizer dropped terminal control characters (colours, progress bars), and the coverage check then answered 500 to the whole request.
 
@@ -331,7 +332,7 @@ The current production profile (`foreground_profile: fast`, `pre_scan: false`,
 `external_learner: true`) directly invokes the structured credential and
 contextual name rules, configured dictionaries and custom patterns, plus
 selected structured recognizers for email, IP, IBAN, checksum-valid cards and
-explicitly international phones. It skips NLP artifacts and context
+international phones (and Russian ones that start with 8, when `ru` is configured). It skips NLP artifacts and context
 enhancement. Configured structured filters and thresholds still apply. One
 external MiniLM learner consumes encrypted jobs and enriches the shared
 signature database. Because signatures match exact tokens globally without
@@ -682,6 +683,26 @@ The words are English ("license plate", "plate number", `license_plate`) or
 belong to a configured language (de, es, fr, it, nl, pt, ru). A plate found only
 by its words stays visible where the text repeats it without them. Switch the
 rule off with `disabled_recognizers: ["LicensePlateRecognizer"]`.
+
+## National identity numbers (INN, SNILS, JMBG)
+
+A rule reports the Russian tax number (INN) and insurance number (SNILS), and the
+JMBG of Serbia and the other ex-Yugoslav states, as `GOV_ID` in the request path.
+
+- **Next to the acronym** (`ИНН`, `СНИЛС`, `ЈМБГ`, `JMBG`, or a field such as
+  `inn:` or `snils=`) every number of the right length counts, even when its check
+  digit is wrong. The 10-digit INN of a company is reported too.
+- **Without it** only a JMBG (a valid birth date and check digit, and not a
+  millisecond timestamp within a year of now) and a SNILS
+  written `123-456-789 01` with a valid check are reported. A bare INN is not: one
+  10-digit number in 11, Unix timestamps included, passes its check.
+
+Once found, a number is masked wherever the rest of the request repeats it exactly,
+such as `{"inn": "..."}` in the arguments of a tool call. A tool argument with no
+earlier mention is scanned without its field name, so only a JMBG or a punctuated
+SNILS is found there. A number spelled out in words is not found. In Adaptive mode it is offered to
+the learner, which stores it only if `minilm.label_mapping` keeps `GOV_ID`. Switch
+the rule off with `disabled_recognizers: ["GovernmentIdRecognizer"]`.
 
 ## Experimental model evaluation
 
@@ -1420,7 +1441,8 @@ first language's spaCy NER.
 
 On top of Presidio's own recognizers, PrivAiTe registers a few of its own:
 contextual names, contextual locations, structured secrets, dates, device
-identifiers (`IMEI`, `ICCID`) and licence plates (`LICENSE_PLATE`). Two things about them are worth knowing, because
+identifiers (`IMEI`, `ICCID`), licence plates (`LICENSE_PLATE`) and national
+identity numbers (`GOV_ID`). Two things about them are worth knowing, because
 neither is obvious from the config:
 
 **The `entities` allowlist does not scope them.** It scopes Presidio's own
@@ -1450,7 +1472,8 @@ pii:
 
 Accepted names: `ContextualNameRecognizer`, `FrenchDateRecognizer`,
 `ContextualLocationRecognizer`, `StructuredSecretRecognizer`,
-`DeviceIdentifierRecognizer`, `LicensePlateRecognizer`. The list is empty by default, so secret and
+`DeviceIdentifierRecognizer`, `LicensePlateRecognizer`,
+`GovernmentIdRecognizer`. The list is empty by default, so secret and
 contextual detection keep working unless you say otherwise. Disabling one also narrows what `block_entities` considers
 enforceable, so a rule that only that recognizer could satisfy is refused at
 boot rather than never firing. An unrecognized name is refused when the config
@@ -1651,7 +1674,7 @@ pii:
 
 Adds a recognizer that tags Russian given names, surnames and patronymics in
 every case form ("Ивановым", "Марии Петровны") from the OpenCorpora
-dictionary shipped with pymorphy3. It reads only capitalised Cyrillic words, so
+dictionary shipped with pymorphy3. It reads only Cyrillic words that are capitalised or, from four letters, in capitals, so
 it never matches Latin text, and reports a lone word only when its name
 readings outweigh its other readings: "Вера", "Роман" and "Москва" stay. A run of
 adjacent name words is reported whole. About 25 microseconds per capitalised
@@ -1679,8 +1702,8 @@ surnames masks full names without masking a lone word that is also a name;
 an entry of several words counts all its words. Set `person_min_words: 1` for a
 list of people that must always be masked. The file is read at startup, which
 fails on a missing, empty or invalid file without echoing its content.
-`dictionaries/names.tsv` is a ready-made file of 34,304 first names and
-surnames (EU/EEA, UK, Russia, the Balkans, Serbian in both scripts), rebuilt
+`dictionaries/names.tsv` is a ready-made file of 68,119 first names and
+surnames (EU/EEA, UK, Russia, the Balkans, Serbian in both scripts and every case), rebuilt
 by `scripts/dictionaries/build_names.py`; `scripts/dictionaries` also builds a
 file offline from a Wikidata dump and OSM extracts.
 

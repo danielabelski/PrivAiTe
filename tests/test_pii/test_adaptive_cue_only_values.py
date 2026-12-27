@@ -45,7 +45,7 @@ def fake_model(monkeypatch):
 @pytest.mark.parametrize("profile", ["fast", "standard"])
 @pytest.mark.parametrize(
     "cue, value, learned",
-    [("IMEI", CUED_IMEI, 1), ("ICCID", CUED_ICCID, 1), ("IMEI", IMEI, 0)],
+    [("IMEI", CUED_IMEI, 1), ("ICCID", CUED_ICCID, 1), ("IMEI", IMEI, 0), ("ИНН", "1234567890", 1)],
 )
 async def test_later_mention_without_the_cue_is_masked(
     tmp_path, fake_model, profile, cue, value, learned

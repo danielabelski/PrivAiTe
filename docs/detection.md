@@ -56,7 +56,7 @@ The current production profile (`foreground_profile: fast`, `pre_scan: false`,
 `external_learner: true`) directly invokes the structured credential and
 contextual name rules, configured dictionaries and custom patterns, plus
 selected structured recognizers for email, IP, IBAN, checksum-valid cards and
-explicitly international phones. It skips NLP artifacts and context
+international phones (and Russian ones that start with 8, when `ru` is configured). It skips NLP artifacts and context
 enhancement. Configured structured filters and thresholds still apply. One
 external MiniLM learner consumes encrypted jobs and enriches the shared
 signature database. Because signatures match exact tokens globally without
@@ -407,6 +407,26 @@ The words are English ("license plate", "plate number", `license_plate`) or
 belong to a configured language (de, es, fr, it, nl, pt, ru). A plate found only
 by its words stays visible where the text repeats it without them. Switch the
 rule off with `disabled_recognizers: ["LicensePlateRecognizer"]`.
+
+## National identity numbers (INN, SNILS, JMBG)
+
+A rule reports the Russian tax number (INN) and insurance number (SNILS), and the
+JMBG of Serbia and the other ex-Yugoslav states, as `GOV_ID` in the request path.
+
+- **Next to the acronym** (`ИНН`, `СНИЛС`, `ЈМБГ`, `JMBG`, or a field such as
+  `inn:` or `snils=`) every number of the right length counts, even when its check
+  digit is wrong. The 10-digit INN of a company is reported too.
+- **Without it** only a JMBG (a valid birth date and check digit, and not a
+  millisecond timestamp within a year of now) and a SNILS
+  written `123-456-789 01` with a valid check are reported. A bare INN is not: one
+  10-digit number in 11, Unix timestamps included, passes its check.
+
+Once found, a number is masked wherever the rest of the request repeats it exactly,
+such as `{"inn": "..."}` in the arguments of a tool call. A tool argument with no
+earlier mention is scanned without its field name, so only a JMBG or a punctuated
+SNILS is found there. A number spelled out in words is not found. In Adaptive mode it is offered to
+the learner, which stores it only if `minilm.label_mapping` keeps `GOV_ID`. Switch
+the rule off with `disabled_recognizers: ["GovernmentIdRecognizer"]`.
 
 ## Experimental model evaluation
 

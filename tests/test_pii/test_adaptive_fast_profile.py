@@ -155,3 +155,24 @@ async def test_fast_engine_scrubs_without_nlp_and_learns_other_pii(tmp_path, mon
             await engine.scrub_document("different synthetic input")
     finally:
         await engine.shutdown()
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Звоните 8 (916) 123-45-67.", ["8 (916) 123-45-67"]),
+        ("тел. 89161234567", ["89161234567"]),
+        ("Заказ 8 111 123 45 67", []),
+        ("id 1.89161234567 и 891612345678", []),
+        ("Меня зовут Жмыхарий, мне 30", ["Жмыхарий"]),
+        ("Меня зовут на встречу", []),
+    ],
+)
+async def test_russian_phone_and_introduction(text, found):
+    from privaite.config.schema import PresidioDetectorConfig
+    from privaite.pii.detector_fast_rules import FastRulesDetector
+
+    for languages, expected in ((["en", "ru"], found), (["en"], [])):
+        rules = FastRulesDetector(PresidioDetectorConfig(languages=languages))
+        await rules.initialize()
+        assert [e.text for e in await rules.detect(text)] == expected

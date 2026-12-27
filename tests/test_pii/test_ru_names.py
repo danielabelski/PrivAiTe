@@ -43,6 +43,13 @@ def test_ordinary_words_places_and_other_scripts_are_left_alone(text):
     assert names(text) == []
 
 
+def test_names_in_capitals_are_found_and_headings_are_not():
+    name = " ".join(("Анна", "Петрова"))
+    assert names(f"Получатель: {name.upper()}, счёт") == [name.upper()]
+    for text in ("ИТОГО СУММА ДОГОВОР", "РОМАН О ВОЙНЕ", "НДС ИНН ТЭО ГОСТ США"):
+        assert names(text) == []
+
+
 def test_a_serbian_given_name_shared_with_russian_is_masked_too():
     assert names("Зовем се Марко Јовановић.") == ["Марко"]
 

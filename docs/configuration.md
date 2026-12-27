@@ -700,7 +700,8 @@ first language's spaCy NER.
 
 On top of Presidio's own recognizers, PrivAiTe registers a few of its own:
 contextual names, contextual locations, structured secrets, dates, device
-identifiers (`IMEI`, `ICCID`) and licence plates (`LICENSE_PLATE`). Two things about them are worth knowing, because
+identifiers (`IMEI`, `ICCID`), licence plates (`LICENSE_PLATE`) and national
+identity numbers (`GOV_ID`). Two things about them are worth knowing, because
 neither is obvious from the config:
 
 **The `entities` allowlist does not scope them.** It scopes Presidio's own
@@ -730,7 +731,8 @@ pii:
 
 Accepted names: `ContextualNameRecognizer`, `FrenchDateRecognizer`,
 `ContextualLocationRecognizer`, `StructuredSecretRecognizer`,
-`DeviceIdentifierRecognizer`, `LicensePlateRecognizer`. The list is empty by default, so secret and
+`DeviceIdentifierRecognizer`, `LicensePlateRecognizer`,
+`GovernmentIdRecognizer`. The list is empty by default, so secret and
 contextual detection keep working unless you say otherwise. Disabling one also narrows what `block_entities` considers
 enforceable, so a rule that only that recognizer could satisfy is refused at
 boot rather than never firing. An unrecognized name is refused when the config
@@ -931,7 +933,7 @@ pii:
 
 Adds a recognizer that tags Russian given names, surnames and patronymics in
 every case form ("Ивановым", "Марии Петровны") from the OpenCorpora
-dictionary shipped with pymorphy3. It reads only capitalised Cyrillic words, so
+dictionary shipped with pymorphy3. It reads only Cyrillic words that are capitalised or, from four letters, in capitals, so
 it never matches Latin text, and reports a lone word only when its name
 readings outweigh its other readings: "Вера", "Роман" and "Москва" stay. A run of
 adjacent name words is reported whole. About 25 microseconds per capitalised
@@ -959,8 +961,8 @@ surnames masks full names without masking a lone word that is also a name;
 an entry of several words counts all its words. Set `person_min_words: 1` for a
 list of people that must always be masked. The file is read at startup, which
 fails on a missing, empty or invalid file without echoing its content.
-`dictionaries/names.tsv` is a ready-made file of 34,304 first names and
-surnames (EU/EEA, UK, Russia, the Balkans, Serbian in both scripts), rebuilt
+`dictionaries/names.tsv` is a ready-made file of 68,119 first names and
+surnames (EU/EEA, UK, Russia, the Balkans, Serbian in both scripts and every case), rebuilt
 by `scripts/dictionaries/build_names.py`; `scripts/dictionaries` also builds a
 file offline from a Wikidata dump and OSM extracts.
 

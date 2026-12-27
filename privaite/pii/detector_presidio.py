@@ -49,6 +49,7 @@ def build_recognizers(
     from privaite.pii.recognizer_context import ContextualNameRecognizer
     from privaite.pii.recognizer_device_id import DeviceIdentifierRecognizer
     from privaite.pii.recognizer_fr_date import FrenchDateRecognizer
+    from privaite.pii.recognizer_gov_id import GovernmentIdRecognizer
     from privaite.pii.recognizer_license_plate import LicensePlateRecognizer
     from privaite.pii.recognizer_location import ContextualLocationRecognizer
     from privaite.pii.recognizer_secret import StructuredSecretRecognizer
@@ -60,6 +61,7 @@ def build_recognizers(
         StructuredSecretRecognizer(supported_language=lang, span_cache=secret_span_cache),
         DeviceIdentifierRecognizer(supported_language=lang),
         LicensePlateRecognizer(supported_language=lang),
+        GovernmentIdRecognizer(supported_language=lang),
     ]
     if russian_names:
         from privaite.pii.recognizer_ru_names import RussianNameRecognizer

@@ -11,6 +11,7 @@ a name; it is a strong candidate when name readings carry at least half the
 probability and outweigh place-name readings ("Москва" is a place, "Вера" is
 mostly the noun). A run of adjacent candidates with at least one strong word
 is reported whole ("Вера Петрова"); a lone word only when it is strong.
+A word in capitals needs four letters: shorter ones are mostly abbreviations.
 """
 
 from __future__ import annotations
@@ -21,7 +22,9 @@ from functools import lru_cache
 from presidio_analyzer import EntityRecognizer, RecognizerResult
 from presidio_analyzer.nlp_engine import NlpArtifacts
 
-_WORD = re.compile(r"(?<![\w-])[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)?(?![\w-])")
+_WORD = re.compile(
+    r"(?<![\w-])[А-ЯЁ](?:[а-яё]+(?:-[А-ЯЁ][а-яё]+)?|[А-ЯЁ]{3,}(?:-[А-ЯЁ]{3,})?)(?![\w-])"
+)
 _GAP = re.compile(r"[ \t]{1,3}")
 _NAME_TAGS = ("Name", "Surn", "Patr")
 _STRONG = 0.5

@@ -22,12 +22,21 @@ All notable changes to this project are documented here. The format follows
 - `LICENSE_PLATE`: vehicle licence plates by national format, without a model.
   Distinctive formats are found anywhere, ambiguous and custom ones only next to
   words for a plate in English or a configured language. Plates are never learned.
+- Russian INN and SNILS and the JMBG of Serbia and its neighbours are reported as
+  `GOV_ID` by rule: next to the acronym, or by check digit alone for a JMBG and a
+  punctuated SNILS. Later exact copies in the same request are masked too. Switch
+  off with `disabled_recognizers: ["GovernmentIdRecognizer"]`.
+- Russian phones that start with 8, "меня зовут ..." and Russian names in capitals
+  are masked at their first mention in the fast foreground.
+- `dictionaries/names.tsv`: 2,812 Serbian first names and surnames from Wikidata, in
+  every case form, in Cyrillic and in Latin with and without diacritics. Common
+  code words ("File List") are out of the list.
 - Russian personal names by default: `russian_names` turns on automatically when
   `ru` is among the configured languages, unless set explicitly.
 - A startup warning names the labels that a configured `label_mapping` leaves out
   (they are not masked) or that the built-in model does not have.
-- The adaptive learner also learns an IMEI or ICCID that the rules find only
-  behind its word, so a later mention without the word can be masked.
+- The adaptive learner also learns an IMEI, ICCID or national number that the rules
+  find only behind its word, so a later mention without the word can be masked.
 
 ### Changed
 - Request-local placeholders carry a mark: `<PERSON_PVT_1>` instead of `<PERSON_1>`,

@@ -27,8 +27,9 @@ from privaite.pii.detector_presidio import (
 from privaite.pii.entity import PIIEntity
 from privaite.pii.recognizer_fast_network import install_fast_network_gates
 
-# International numbers only: local number formats need contextual analysis.
-_INTERNATIONAL_PHONE = re.compile(r"(?<![\w+])\+[1-9](?:[ .()-]{0,2}[0-9]){7,14}(?![0-9])")
+# Other local number formats need contextual analysis.
+_RUSSIAN_PHONE = re.compile(r"8(?<![\w+.,/-]8)[ (-]{0,3}[3489]\d\d(?:[ )-]{0,3}\d){7}(?![\w-])")
+_INTERNATIONAL_PHONE = re.compile(r"(?<![\w+])\+[1-9](?:[ .()-]{0,3}[0-9]){7,14}(?![0-9])")
 _LANGUAGES = frozenset({"en", "fr", "de", "es", "it", "pt", "nl", "ru"})
 
 
@@ -100,6 +101,7 @@ class FastRulesDetector(PIIDetector):
                 "RussianNameRecognizer",
                 "DeviceIdentifierRecognizer",
                 "LicensePlateRecognizer",
+                "GovernmentIdRecognizer",
                 "CustomPatternRecognizer",
             }
             if not own and configured and not configured.intersection(types):
@@ -128,10 +130,13 @@ class FastRulesDetector(PIIDetector):
             results.append(
                 entity if name == "CustomPatternRecognizer" else refine_boundary(text, entity)
             )
-        if (not configured or "PHONE_NUMBER" in configured) and "+" in text:
-            for match in _INTERNATIONAL_PHONE.finditer(text):
+        if not configured or "PHONE_NUMBER" in configured:
+            phones = [*_INTERNATIONAL_PHONE.finditer(text)] if "+" in text else []
+            if "ru" in self.config.languages:
+                phones += _RUSSIAN_PHONE.finditer(text)
+            for match in phones:
                 try:
-                    number = phonenumbers.parse(match.group())
+                    number = phonenumbers.parse(match.group(), "RU")
                 except phonenumbers.NumberParseException:
                     continue
                 if phonenumbers.is_valid_number(number) and self.config.score_threshold <= 0.85:
