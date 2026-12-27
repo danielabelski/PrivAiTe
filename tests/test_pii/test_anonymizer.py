@@ -119,9 +119,9 @@ def test_placeholder_mode():
     entities = [_entity("PERSON", "Jean Michel", 6, 17)]
     result = anon.anonymize(text, entities, mapping)
 
-    assert "<PERSON_1>" in result
+    assert "<PERSON_PVT_1>" in result
     assert "Jean Michel" not in result
-    assert mapping.get_original("<PERSON_1>") == "Jean Michel"
+    assert mapping.get_original("<PERSON_PVT_1>") == "Jean Michel"
 
 
 def test_global_redact_uses_typed_marker():
@@ -192,7 +192,7 @@ def test_placeholder_stays_reversible():
     mapping = PIIMapping()
 
     anon.anonymize("Hi Jean Michel", [_entity("PERSON", "Jean Michel", 3, 14)], mapping)
-    assert mapping.get_original("<PERSON_1>") == "Jean Michel"
+    assert mapping.get_original("<PERSON_PVT_1>") == "Jean Michel"
     assert not mapping.is_empty
 
 
@@ -222,8 +222,8 @@ def test_override_placeholder_is_numbered():
     mapping = PIIMapping()
 
     result = anon.anonymize("Hi John Smith", [_entity("PERSON", "John Smith", 3, 13)], mapping)
-    assert "<PERSON_1>" in result
-    assert mapping.get_original("<PERSON_1>") == "John Smith"
+    assert "<PERSON_PVT_1>" in result
+    assert mapping.get_original("<PERSON_PVT_1>") == "John Smith"
 
 
 def test_override_fake_replacement_uses_entity_type():
@@ -314,22 +314,22 @@ def test_fake_replacement_retries_never_reuse_the_initial_seed():
 
 
 def test_input_placeholder_literal_is_never_issued():
-    # A "<PERSON_1>" the client already had (a template variable, a test
+    # A "<PERSON_PVT_1>" the client already had (a template variable, a test
     # fixture) used to be issued to a real name as well: the provider saw two
     # identical placeholders and the restore wrote the name into the literal.
     anon = Anonymizer(AnonymizationConfig(method="placeholder"))
     mapping = PIIMapping()
-    text = "The template uses <PERSON_1> as a variable. Contact Marie Dupont."
+    text = "The template uses <PERSON_PVT_1> as a variable. Contact Marie Dupont."
     start = text.index("Marie Dupont")
 
     result = anon.anonymize(text, [_entity("PERSON", "Marie Dupont", start, start + 12)], mapping)
 
-    assert result == "The template uses <PERSON_1> as a variable. Contact <PERSON_2>."
+    assert result == "The template uses <PERSON_PVT_1> as a variable. Contact <PERSON_PVT_2>."
     assert DeAnonymizer(DeanonymizationConfig()).deanonymize(result, mapping) == text
 
 
 def test_late_placeholder_literal_is_swapped_and_restored_to_itself():
-    # The literal arrives in a later text, after "<PERSON_1>" was issued: too
+    # The literal arrives in a later text, after "<PERSON_PVT_1>" was issued: too
     # late to reserve, so it travels as a fresh placeholder and comes back as
     # itself. The entity after it in the same text keeps correct offsets.
     anon = Anonymizer(AnonymizationConfig(method="placeholder"))
@@ -337,15 +337,15 @@ def test_late_placeholder_literal_is_swapped_and_restored_to_itself():
     first = anon.anonymize(
         "Contact Marie Dupont.", [_entity("PERSON", "Marie Dupont", 8, 20)], mapping
     )
-    text = "assert '<PERSON_1>' == fixture, owner Jean Martin"
+    text = "assert '<PERSON_PVT_1>' == fixture, owner Jean Martin"
     start = text.index("Jean Martin")
 
     second = anon.anonymize(text, [_entity("PERSON", "Jean Martin", start, start + 11)], mapping)
-    again = anon.anonymize("still <PERSON_1>", [], mapping)
+    again = anon.anonymize("still <PERSON_PVT_1>", [], mapping)
 
-    assert first == "Contact <PERSON_1>."
-    assert second == "assert '<PERSON_2>' == fixture, owner <PERSON_3>"
-    assert again == "still <PERSON_2>"
+    assert first == "Contact <PERSON_PVT_1>."
+    assert second == "assert '<PERSON_PVT_2>' == fixture, owner <PERSON_PVT_3>"
+    assert again == "still <PERSON_PVT_2>"
     restored = DeAnonymizer(DeanonymizationConfig()).deanonymize(f"{first}\n{second}", mapping)
     assert restored == f"Contact Marie Dupont.\n{text}"
     # The swap is not a detection: /stats counts the two names only.
@@ -359,8 +359,10 @@ def test_late_literal_inside_a_detected_entity_is_left_to_the_entity():
     mapping = PIIMapping()
     first = anon.anonymize("Marie Dupont", [_entity("PERSON", "Marie Dupont", 0, 12)], mapping)
 
-    second = anon.anonymize("name=<PERSON_1>", [_entity("PERSON", "<PERSON_1>", 5, 15)], mapping)
+    second = anon.anonymize(
+        "name=<PERSON_PVT_1>", [_entity("PERSON", "<PERSON_PVT_1>", 5, 19)], mapping
+    )
 
-    assert second == "name=<PERSON_2>"
+    assert second == "name=<PERSON_PVT_2>"
     restored = DeAnonymizer(DeanonymizationConfig()).deanonymize(f"{first} {second}", mapping)
-    assert restored == "Marie Dupont name=<PERSON_1>"
+    assert restored == "Marie Dupont name=<PERSON_PVT_1>"

@@ -228,7 +228,7 @@ async def test_completions_suffix_scrubbed_before_forward():
     sent = router.kwargs["suffix"]
     assert "Marie Dupont" not in sent
     assert "marie@acme.com" not in sent
-    assert "<PERSON_1>" in sent
+    assert "<PERSON_PVT_1>" in sent
     assert router.kwargs["max_tokens"] == 16  # other kwargs still pass
 
 
@@ -327,10 +327,10 @@ async def test_completions_placeholder_literal_in_suffix_is_never_issued():
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.post(
             "/v1/completions",
-            json={"model": "m", "prompt": "Contact Marie Dupont", "suffix": "# <PERSON_1>"},
+            json={"model": "m", "prompt": "Contact Marie Dupont", "suffix": "# <PERSON_PVT_1>"},
         )
 
     assert resp.status_code == 200
-    assert router.prompt == "Contact <PERSON_2>"
-    assert router.kwargs["suffix"] == "# <PERSON_1>"
+    assert router.prompt == "Contact <PERSON_PVT_2>"
+    assert router.kwargs["suffix"] == "# <PERSON_PVT_1>"
     assert resp.json()["choices"][0]["text"] == "Echo: Contact Marie Dupont"

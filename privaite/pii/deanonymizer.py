@@ -4,14 +4,14 @@ import re
 from difflib import SequenceMatcher
 
 from privaite.config.schema import DeanonymizationConfig
-from privaite.pii.mapping import PLACEHOLDER_LITERAL, PIIMapping
+from privaite.pii.mapping import PIIMapping, bare_placeholder, restore_placeholders
 
 # An intact-but-unknown placeholder (e.g. the model hallucinated <PERSON_3> when
 # only <PERSON_1> exists). Fuzzy-matching it to a KNOWN placeholder would inject
 # someone else's PII, so these candidates are never fuzzy-replaced. Checked
 # case-insensitively on the punctuation-stripped core, so "<person_3>," is
 # protected just like "<PERSON_3>".
-_PLACEHOLDER_SHAPE = re.compile(r"<[A-Z][A-Z0-9_]*_\d+>\Z", re.IGNORECASE)
+_PLACEHOLDER_SHAPE = re.compile(r"<?[A-Z][A-Z0-9_]*_\d+>?\Z", re.IGNORECASE)
 
 # Sentence punctuation stripped from candidate edges before matching, so a
 # trailing comma neither defeats the placeholder guard nor gets swallowed by a
@@ -48,12 +48,17 @@ class DeAnonymizer:
             view = mapping.fakes_view()
             if not view:
                 return text
-            return PLACEHOLDER_LITERAL.sub(lambda m: view.get(m.group(0), m.group(0)), text)
+            return restore_placeholders(text, view)
         fakes = {fake: original for fake, original in mapping.get_all_fakes().items() if fake}
         if not fakes:
             return text
-        pattern = re.compile("|".join(re.escape(f) for f in sorted(fakes, key=len, reverse=True)))
-        return pattern.sub(lambda m: fakes[m.group(0)], text)
+        bare = {b: fakes[f] for f in fakes if (b := bare_placeholder(f)) is not None}
+        parts = [
+            re.escape(f) + (r"(?!\d)" if f in bare else "")
+            for f in sorted({**bare, **fakes}, key=len, reverse=True)
+        ]
+        fakes = {**bare, **fakes}
+        return re.compile("|".join(parts)).sub(lambda m: fakes[m.group(0)], text)
 
     def _deanonymize_fuzzy(self, text: str, mapping: PIIMapping) -> str:
         text = self._deanonymize_exact(text, mapping)

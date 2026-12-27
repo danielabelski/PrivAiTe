@@ -43,7 +43,7 @@ async def test_repeated_windows_at_different_offsets_match_uncached_output():
     b, bm = await engine_with(uncached).process_request(messages)
     assert a == b
     assert am.get_all_fakes() == bm.get_all_fakes()
-    assert "SECRET" not in a[0]["content"].replace("<SECRET_1>", "")
+    assert "SECRET" not in a[0]["content"].replace("<SECRET_PVT_1>", "")
     assert cached._session.calls < uncached._session.calls
     assert current_window_cache() is None
 

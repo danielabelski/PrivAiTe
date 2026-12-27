@@ -35,12 +35,12 @@ def client(app):
 @pytest.mark.parametrize("enabled", [False, True])
 async def test_json_timing_is_opt_in_and_value_free(records, enabled):
     app, upstream = make_gateway_app(stage_timings=enabled)
-    upstream.set_json({"content": [{"type": "text", "text": "<EMAIL_ADDRESS_1>"}]})
+    upstream.set_json({"content": [{"type": "text", "text": "<EMAIL_ADDRESS_PVT_1>"}]})
     async with client(app) as c:
         response = await c.post(PATH + "?private=synthetic-query", json=BODY)
         await c.get("/health")
     assert response.json()["content"][0]["text"] == "marie@acme.com"
-    assert upstream.sent_json()["messages"][0]["content"] == "<EMAIL_ADDRESS_1>"
+    assert upstream.sent_json()["messages"][0]["content"] == "<EMAIL_ADDRESS_PVT_1>"
     if not enabled:
         assert records() == []
         return
@@ -186,7 +186,7 @@ async def test_sse_timing_excludes_network_wait_and_tracks_completion(records, m
 
         async def __aiter__(self):
             nonlocal now
-            for text in ("<EMAIL_", "ADDRESS_1>"):
+            for text in ("<EMAIL_", "ADDRESS_PVT_1>"):
                 now += 1
                 data = {
                     "type": "content_block_delta",
@@ -227,13 +227,13 @@ async def test_sse_timing_excludes_network_wait_and_tracks_completion(records, m
     assert record["visible_text"] == {"delta": {"known": 1, "unknown": 0, "remaining": 0}}
     if not broken:
         assert "marie@acme.com" in response.text
-        assert "<EMAIL_ADDRESS_1>" not in response.text
+        assert "<EMAIL_ADDRESS_PVT_1>" not in response.text
         assert response.text.count('"type": "message_stop"') == 1
 
 
 async def test_prefixed_gateway_route(records):
     app, upstream = make_gateway_app(stage_timings=True)
-    upstream.set_json({"content": [{"type": "text", "text": "<EMAIL_ADDRESS_1>"}]})
+    upstream.set_json({"content": [{"type": "text", "text": "<EMAIL_ADDRESS_PVT_1>"}]})
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app, root_path="/proxy"), base_url="http://test"
     ) as c:
@@ -309,7 +309,7 @@ async def test_client_disconnect_is_incomplete(records):
 @pytest.mark.parametrize("terminal", ["response.completed", "response.incomplete"])
 async def test_responses_stream_alias_diagnostics(records, terminal):
     app, upstream = make_gateway_app(stage_timings=True)
-    known = "<EMAIL_ADDRESS_1>"
+    known = "<EMAIL_ADDRESS_PVT_1>"
     unknown = "<PERSON_" + "9" * 29 + ">"
     text = known + " / " + unknown
     channel = {"item_id": "synthetic-item", "output_index": 0, "content_index": 0}
@@ -357,7 +357,7 @@ async def test_responses_stream_alias_diagnostics(records, terminal):
 
 async def test_responses_final_visible_text_excludes_opaque_and_tool_items(records):
     app, upstream = make_gateway_app(stage_timings=True)
-    known = "<EMAIL_ADDRESS_1>"
+    known = "<EMAIL_ADDRESS_PVT_1>"
     unknown = "<PERSON_987654321>"
     upstream.set_json(
         {

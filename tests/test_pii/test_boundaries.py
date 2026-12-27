@@ -29,9 +29,9 @@ def test_email_assignment_preserves_label_and_canonicalizes_mapping(prefix):
     assert text[refined.start : refined.end] == value
     mapping = PIIMapping()
     anonymized = Anonymizer(AnonymizationConfig()).anonymize(text, [refined], mapping)
-    assert anonymized == prefix + "SUPPORT_EMAIL=<EMAIL_ADDRESS_1>"
+    assert anonymized == prefix + "SUPPORT_EMAIL=<EMAIL_ADDRESS_PVT_1>"
     assert (
-        DeAnonymizer(DeanonymizationConfig()).deanonymize("Email: <EMAIL_ADDRESS_1>", mapping)
+        DeAnonymizer(DeanonymizationConfig()).deanonymize("Email: <EMAIL_ADDRESS_PVT_1>", mapping)
         == "Email: " + value
     )
 
@@ -114,7 +114,7 @@ def test_refinement_precedes_union_and_restores_valid_json():
     merged = merge_entities([refine_boundary(text, e) for e in raw], source_text=text)
     mapping = PIIMapping()
     anonymized = Anonymizer(AnonymizationConfig()).anonymize(text, merged, mapping)
-    assert json.loads(anonymized) == {"phone": "<PHONE_NUMBER_1>"}
+    assert json.loads(anonymized) == {"phone": "<PHONE_NUMBER_PVT_1>"}
     restored = DeAnonymizer(DeanonymizationConfig()).deanonymize(anonymized, mapping)
     assert json.loads(restored) == {"phone": value}
 
@@ -137,7 +137,7 @@ def test_same_email_in_different_wrappers_has_one_placeholder():
         anonymized = anonymizer.anonymize(
             text, [refine_boundary(text, detected(text, span))], mapping
         )
-        assert "<EMAIL_ADDRESS_1>" in anonymized
+        assert "<EMAIL_ADDRESS_PVT_1>" in anonymized
     assert mapping.count == 1
 
 

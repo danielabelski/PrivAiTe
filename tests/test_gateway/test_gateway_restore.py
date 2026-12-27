@@ -15,7 +15,7 @@ def _client(app) -> AsyncClient:
 
 
 # Every request below mentions Marie Dupont so the scrub pass builds the
-# reversible mapping ("Marie Dupont" -> "<PERSON_1>") that the response echoes.
+# reversible mapping ("Marie Dupont" -> "<PERSON_PVT_1>") that the response echoes.
 _ANTHROPIC_REQUEST = {
     "model": "claude-test",
     "max_tokens": 64,
@@ -34,9 +34,14 @@ async def test_anthropic_non_streaming_restore_skips_thinking(gateway_app):
             "type": "message",
             "role": "assistant",
             "content": [
-                {"type": "thinking", "thinking": "about <PERSON_1>", "signature": "sig"},
-                {"type": "text", "text": "I contacted <PERSON_1>."},
-                {"type": "tool_use", "id": "t1", "name": "send", "input": {"name": "<PERSON_1>"}},
+                {"type": "thinking", "thinking": "about <PERSON_PVT_1>", "signature": "sig"},
+                {"type": "text", "text": "I contacted <PERSON_PVT_1>."},
+                {
+                    "type": "tool_use",
+                    "id": "t1",
+                    "name": "send",
+                    "input": {"name": "<PERSON_PVT_1>"},
+                },
             ],
             "usage": {"input_tokens": 1, "output_tokens": 2},
         }
@@ -47,7 +52,7 @@ async def test_anthropic_non_streaming_restore_skips_thinking(gateway_app):
     assert resp.status_code == 200
     body = resp.json()
     # Thinking blocks pass through unmodified; everything else is restored.
-    assert body["content"][0]["thinking"] == "about <PERSON_1>"
+    assert body["content"][0]["thinking"] == "about <PERSON_PVT_1>"
     assert body["content"][1]["text"] == "I contacted Marie Dupont."
     assert body["content"][2]["input"]["name"] == "Marie Dupont"
 
@@ -67,14 +72,14 @@ async def test_anthropic_non_streaming_restores_server_and_mcp_tool_blocks(gatew
                     "type": "server_tool_use",
                     "id": "srvtoolu_1",
                     "name": "web_search",
-                    "input": {"query": "who is <PERSON_1>"},
+                    "input": {"query": "who is <PERSON_PVT_1>"},
                 },
                 {
                     "type": "mcp_tool_use",
                     "id": "mcptoolu_1",
                     "name": "lookup",
                     "server_name": "crm",
-                    "input": {"who": "<PERSON_1>"},
+                    "input": {"who": "<PERSON_PVT_1>"},
                 },
             ],
         }
@@ -97,9 +102,9 @@ async def test_responses_non_streaming_restore(gateway_app):
             "output": [
                 {
                     "type": "message",
-                    "content": [{"type": "output_text", "text": "Emailed <PERSON_1>."}],
+                    "content": [{"type": "output_text", "text": "Emailed <PERSON_PVT_1>."}],
                 },
-                {"type": "function_call", "arguments": json.dumps({"who": "<PERSON_1>"})},
+                {"type": "function_call", "arguments": json.dumps({"who": "<PERSON_PVT_1>"})},
             ],
         }
     )
@@ -139,7 +144,7 @@ async def test_anthropic_streaming_restores_placeholder_split_across_deltas(gate
                 {
                     "type": "content_block_delta",
                     "index": 0,
-                    "delta": {"type": "text_delta", "text": "ON_1>, bye"},
+                    "delta": {"type": "text_delta", "text": "ON_PVT_1>, bye"},
                 },
             ),
             (
@@ -147,7 +152,7 @@ async def test_anthropic_streaming_restores_placeholder_split_across_deltas(gate
                 {
                     "type": "content_block_delta",
                     "index": 1,
-                    "delta": {"type": "thinking_delta", "thinking": "about <PERSON_1>"},
+                    "delta": {"type": "thinking_delta", "thinking": "about <PERSON_PVT_1>"},
                 },
             ),
             ("content_block_stop", {"type": "content_block_stop", "index": 0}),
@@ -167,7 +172,7 @@ async def test_anthropic_streaming_restores_placeholder_split_across_deltas(gate
     assert "event: content_block_delta" in stream
     assert stream.count('"type": "message_stop"') == 1
     # The thinking delta was left verbatim (placeholder NOT restored there).
-    assert "about <PERSON_1>" in stream
+    assert "about <PERSON_PVT_1>" in stream
     # No placeholder leaked into a restored text delta.
     assert "<PERS" not in texts
 
@@ -223,7 +228,7 @@ async def test_responses_streaming_restores_placeholder_split_across_deltas(gate
                     "item_id": "msg_1",
                     "output_index": 0,
                     "content_index": 0,
-                    "delta": "ON_1>!",
+                    "delta": "ON_PVT_1>!",
                 },
             ),
             (
@@ -233,7 +238,7 @@ async def test_responses_streaming_restores_placeholder_split_across_deltas(gate
                     "item_id": "msg_1",
                     "output_index": 0,
                     "content_index": 0,
-                    "text": "Hi <PERSON_1>!",
+                    "text": "Hi <PERSON_PVT_1>!",
                 },
             ),
             (
@@ -244,7 +249,7 @@ async def test_responses_streaming_restores_placeholder_split_across_deltas(gate
                         "output": [
                             {
                                 "type": "message",
-                                "content": [{"type": "output_text", "text": "Hi <PERSON_1>!"}],
+                                "content": [{"type": "output_text", "text": "Hi <PERSON_PVT_1>!"}],
                             }
                         ]
                     },
@@ -263,7 +268,7 @@ async def test_responses_streaming_restores_placeholder_split_across_deltas(gate
     assert "<PERS" not in deltas
     # The complete-value events are restored whole.
     assert '"text": "Hi Marie Dupont!"' in stream
-    assert "<PERSON_1>" not in stream
+    assert "<PERSON_PVT_1>" not in stream
 
 
 @pytest.mark.asyncio
@@ -288,7 +293,7 @@ async def test_responses_streaming_custom_tool_call_input_restored(gateway_app):
                 {
                     "type": "response.custom_tool_call_input.delta",
                     "item_id": "ct1",
-                    "delta": "ON_1> notes",
+                    "delta": "ON_PVT_1> notes",
                 },
             ),
             (
@@ -296,7 +301,7 @@ async def test_responses_streaming_custom_tool_call_input_restored(gateway_app):
                 {
                     "type": "response.custom_tool_call_input.done",
                     "item_id": "ct1",
-                    "input": "grep <PERSON_1> notes",
+                    "input": "grep <PERSON_PVT_1> notes",
                 },
             ),
             ("response.completed", {"type": "response.completed"}),
@@ -356,8 +361,8 @@ async def test_responses_streaming_reasoning_never_restored(gateway_app):
     reasoning_item = {
         "type": "reasoning",
         "id": "rs1",
-        "encrypted_content": "enc-<PERSON_1>-blob",
-        "summary": [{"type": "summary_text", "text": "about <PERSON_1>"}],
+        "encrypted_content": "enc-<PERSON_PVT_1>-blob",
+        "summary": [{"type": "summary_text", "text": "about <PERSON_PVT_1>"}],
     }
     upstream.set_sse(
         [
@@ -366,7 +371,7 @@ async def test_responses_streaming_reasoning_never_restored(gateway_app):
                 {
                     "type": "response.reasoning_summary_text.delta",
                     "item_id": "rs1",
-                    "delta": "about <PERSON_1>",
+                    "delta": "about <PERSON_PVT_1>",
                 },
             ),
             (
@@ -374,7 +379,7 @@ async def test_responses_streaming_reasoning_never_restored(gateway_app):
                 {
                     "type": "response.reasoning_summary_text.done",
                     "item_id": "rs1",
-                    "text": "about <PERSON_1>",
+                    "text": "about <PERSON_PVT_1>",
                 },
             ),
             (
@@ -383,7 +388,11 @@ async def test_responses_streaming_reasoning_never_restored(gateway_app):
             ),
             (
                 "response.output_text.delta",
-                {"type": "response.output_text.delta", "item_id": "m1", "delta": "Hi <PERSON_1>!"},
+                {
+                    "type": "response.output_text.delta",
+                    "item_id": "m1",
+                    "delta": "Hi <PERSON_PVT_1>!",
+                },
             ),
             (
                 "response.completed",
@@ -394,7 +403,7 @@ async def test_responses_streaming_reasoning_never_restored(gateway_app):
                             reasoning_item,
                             {
                                 "type": "message",
-                                "content": [{"type": "output_text", "text": "Hi <PERSON_1>!"}],
+                                "content": [{"type": "output_text", "text": "Hi <PERSON_PVT_1>!"}],
                             },
                         ]
                     },
@@ -408,8 +417,8 @@ async def test_responses_streaming_reasoning_never_restored(gateway_app):
     events = _parse_stream(resp.text)
     by_type = {e["type"]: e for e in events}
     # Reasoning summary events verbatim (placeholder NOT restored).
-    assert by_type["response.reasoning_summary_text.delta"]["delta"] == "about <PERSON_1>"
-    assert by_type["response.reasoning_summary_text.done"]["text"] == "about <PERSON_1>"
+    assert by_type["response.reasoning_summary_text.delta"]["delta"] == "about <PERSON_PVT_1>"
+    assert by_type["response.reasoning_summary_text.done"]["text"] == "about <PERSON_PVT_1>"
     # The reasoning item is skipped inside whole-payload restores.
     assert by_type["response.output_item.done"]["item"] == reasoning_item
     completed_output = by_type["response.completed"]["response"]["output"]
@@ -430,18 +439,18 @@ async def test_responses_streaming_refusal_restored_binary_events_verbatim(gatew
             ),
             (
                 "response.refusal.delta",
-                {"type": "response.refusal.delta", "item_id": "m1", "delta": "ON_1> today"},
+                {"type": "response.refusal.delta", "item_id": "m1", "delta": "ON_PVT_1> today"},
             ),
             (
                 "response.audio.delta",
-                {"type": "response.audio.delta", "delta": "AAAA<PERSON_1>AAAA"},
+                {"type": "response.audio.delta", "delta": "AAAA<PERSON_PVT_1>AAAA"},
             ),
             (
                 "response.image_generation_call.partial_image",
                 {
                     "type": "response.image_generation_call.partial_image",
                     "item_id": "ig1",
-                    "partial_image_b64": "BBBB<PERSON_1>BBBB",
+                    "partial_image_b64": "BBBB<PERSON_PVT_1>BBBB",
                 },
             ),
             ("response.completed", {"type": "response.completed"}),
@@ -456,9 +465,9 @@ async def test_responses_streaming_refusal_restored_binary_events_verbatim(gatew
     # Base64 carriers are never rewritten, even when a placeholder-shaped byte
     # run appears inside them.
     audio = [e for e in events if e["type"] == "response.audio.delta"]
-    assert audio[0]["delta"] == "AAAA<PERSON_1>AAAA"
+    assert audio[0]["delta"] == "AAAA<PERSON_PVT_1>AAAA"
     partial = [e for e in events if e["type"] == "response.image_generation_call.partial_image"]
-    assert partial[0]["partial_image_b64"] == "BBBB<PERSON_1>BBBB"
+    assert partial[0]["partial_image_b64"] == "BBBB<PERSON_PVT_1>BBBB"
 
 
 @pytest.mark.asyncio
@@ -467,8 +476,8 @@ async def test_responses_non_streaming_restore_skips_reasoning(gateway_app):
     reasoning_item = {
         "type": "reasoning",
         "id": "rs1",
-        "encrypted_content": "enc-<PERSON_1>-blob",
-        "summary": [{"type": "summary_text", "text": "about <PERSON_1>"}],
+        "encrypted_content": "enc-<PERSON_PVT_1>-blob",
+        "summary": [{"type": "summary_text", "text": "about <PERSON_PVT_1>"}],
     }
     upstream.set_json(
         {
@@ -478,8 +487,8 @@ async def test_responses_non_streaming_restore_skips_reasoning(gateway_app):
                 {
                     "type": "message",
                     "content": [
-                        {"type": "output_text", "text": "Hi <PERSON_1>."},
-                        {"type": "refusal", "refusal": "not for <PERSON_1>"},
+                        {"type": "output_text", "text": "Hi <PERSON_PVT_1>."},
+                        {"type": "refusal", "refusal": "not for <PERSON_PVT_1>"},
                     ],
                 },
             ],
@@ -524,7 +533,7 @@ async def test_streaming_detected_from_request_flag_without_content_type(gateway
             ),
             (
                 "response.output_text.delta",
-                {"type": "response.output_text.delta", "item_id": "m", "delta": "ON_1>!"},
+                {"type": "response.output_text.delta", "item_id": "m", "delta": "ON_PVT_1>!"},
             ),
             ("response.completed", {"type": "response.completed"}),
         ]
@@ -569,7 +578,7 @@ async def test_anthropic_streamed_tool_json_stays_valid_with_special_chars():
                     "type": "tool_use",
                     "id": "t1",
                     "name": "ship",
-                    "input": {"address": "<LOCATION_1>", "urgent": True},
+                    "input": {"address": "<LOCATION_PVT_1>", "urgent": True},
                 }
             ],
         }
@@ -604,7 +613,7 @@ async def test_anthropic_streamed_tool_json_stays_valid_with_special_chars():
                     "index": 0,
                     "delta": {
                         "type": "input_json_delta",
-                        "partial_json": 'TION_1>", "urgent": true}',
+                        "partial_json": 'TION_PVT_1>", "urgent": true}',
                     },
                 },
             ),
@@ -633,7 +642,7 @@ async def test_anthropic_streamed_tool_json_stays_valid_with_special_chars():
 async def test_responses_streamed_arguments_stay_valid_with_special_chars():
     app, upstream = _specials_app()
     request = {"model": "gpt-test", "input": f"Ship to {_SPECIALS_ADDRESS} please"}
-    placeholder_args = '{"address": "<LOCATION_1>", "urgent": true}'
+    placeholder_args = '{"address": "<LOCATION_PVT_1>", "urgent": true}'
 
     upstream.set_json(
         {
@@ -668,7 +677,7 @@ async def test_responses_streamed_arguments_stay_valid_with_special_chars():
                 {
                     "type": "response.function_call_arguments.delta",
                     "item_id": "fc1",
-                    "delta": 'TION_1>", "urgent": true}',
+                    "delta": 'TION_PVT_1>", "urgent": true}',
                 },
             ),
             (
@@ -733,7 +742,7 @@ async def test_responses_plain_text_channel_restores_raw_not_json_escaped():
                 {
                     "type": "response.custom_tool_call_input.delta",
                     "item_id": "ct1",
-                    "delta": "TION_1> now",
+                    "delta": "TION_PVT_1> now",
                 },
             ),
             ("response.completed", {"type": "response.completed"}),
@@ -767,7 +776,7 @@ async def test_responses_non_json_arguments_still_restored_as_text(gateway_app):
     # Invalid-JSON arguments keep the previous behavior: plain text restore.
     app, upstream = gateway_app
     upstream.set_json(
-        {"id": "r", "output": [{"type": "function_call", "arguments": "not json <PERSON_1>"}]}
+        {"id": "r", "output": [{"type": "function_call", "arguments": "not json <PERSON_PVT_1>"}]}
     )
     async with _client(app) as client:
         resp = await client.post("/v1/responses", json=_RESPONSES_REQUEST)
@@ -818,7 +827,7 @@ async def test_dict_valued_type_key_does_not_abort_the_restore(gateway_app):
             "id": "r",
             "tools": [{"input_schema": {"properties": {"type": {"type": "object"}}}}],
             "output": [
-                {"type": "message", "content": [{"type": "output_text", "text": "<PERSON_1>"}]}
+                {"type": "message", "content": [{"type": "output_text", "text": "<PERSON_PVT_1>"}]}
             ],
         }
     )
@@ -851,7 +860,7 @@ async def test_unexpected_restore_failure_withholds_the_body(gateway_app, monkey
 
 @pytest.mark.asyncio
 async def test_anthropic_placeholder_literal_in_system_is_never_issued(gateway_app):
-    # `system` (CLAUDE.md) is relayed verbatim: a "<PERSON_1>" in it must not
+    # `system` (CLAUDE.md) is relayed verbatim: a "<PERSON_PVT_1>" in it must not
     # also become Marie's placeholder, or the reply's literal gets her name.
     app, upstream = gateway_app
     upstream.set_json(
@@ -859,19 +868,19 @@ async def test_anthropic_placeholder_literal_in_system_is_never_issued(gateway_a
             "id": "msg_1",
             "type": "message",
             "role": "assistant",
-            "content": [{"type": "text", "text": "Filled <PERSON_1> with <PERSON_2>."}],
+            "content": [{"type": "text", "text": "Filled <PERSON_PVT_1> with <PERSON_PVT_2>."}],
             "usage": {"input_tokens": 1, "output_tokens": 2},
         }
     )
-    request = dict(_ANTHROPIC_REQUEST, system="Templates use <PERSON_1>.")
+    request = dict(_ANTHROPIC_REQUEST, system="Templates use <PERSON_PVT_1>.")
     async with _client(app) as client:
         resp = await client.post("/v1/messages", json=request)
 
     assert resp.status_code == 200
     sent = upstream.sent_json()
-    assert sent["system"] == "Templates use <PERSON_1>."
-    assert sent["messages"][0]["content"] == "Contact <PERSON_2>"
-    assert resp.json()["content"][0]["text"] == "Filled <PERSON_1> with Marie Dupont."
+    assert sent["system"] == "Templates use <PERSON_PVT_1>."
+    assert sent["messages"][0]["content"] == "Contact <PERSON_PVT_2>"
+    assert resp.json()["content"][0]["text"] == "Filled <PERSON_PVT_1> with Marie Dupont."
 
 
 @pytest.mark.asyncio
@@ -885,20 +894,22 @@ async def test_responses_placeholder_literal_in_instructions_is_never_issued(gat
                 {
                     "type": "message",
                     "role": "assistant",
-                    "content": [{"type": "output_text", "text": "<PERSON_1> is <PERSON_2>."}],
+                    "content": [
+                        {"type": "output_text", "text": "<PERSON_PVT_1> is <PERSON_PVT_2>."}
+                    ],
                 }
             ],
         }
     )
-    request = dict(_RESPONSES_REQUEST, instructions="Templates use <PERSON_1>.")
+    request = dict(_RESPONSES_REQUEST, instructions="Templates use <PERSON_PVT_1>.")
     async with _client(app) as client:
         resp = await client.post("/v1/responses", json=request)
 
     assert resp.status_code == 200
     sent = upstream.sent_json()
-    assert sent["instructions"] == "Templates use <PERSON_1>."
-    assert sent["input"] == "Contact <PERSON_2>"
-    assert resp.json()["output"][0]["content"][0]["text"] == "<PERSON_1> is Marie Dupont."
+    assert sent["instructions"] == "Templates use <PERSON_PVT_1>."
+    assert sent["input"] == "Contact <PERSON_PVT_2>"
+    assert resp.json()["output"][0]["content"][0]["text"] == "<PERSON_PVT_1> is Marie Dupont."
 
 
 @pytest.mark.asyncio
@@ -907,8 +918,8 @@ async def test_responses_arguments_restore_json_escaped_placeholder(gateway_app)
     upstream.set_json(
         {
             "output": [
-                {"type": "function_call", "arguments": r'{"who":"\u003cPERSON_1\u003e"}'},
-                {"type": "function_call", "arguments": r'{"who":"\u003cPERSON_29\u003e"}'},
+                {"type": "function_call", "arguments": r'{"who":"\u003cPERSON_PVT_1\u003e"}'},
+                {"type": "function_call", "arguments": r'{"who":"\u003cPERSON_PVT_29\u003e"}'},
             ]
         }
     )
@@ -917,7 +928,7 @@ async def test_responses_arguments_restore_json_escaped_placeholder(gateway_app)
     assert resp.status_code == 200
     output = resp.json()["output"]
     assert json.loads(output[0]["arguments"]) == {"who": "Marie Dupont"}
-    assert output[1]["arguments"] == r'{"who":"\u003cPERSON_29\u003e"}'
+    assert output[1]["arguments"] == r'{"who":"\u003cPERSON_PVT_29\u003e"}'
 
 
 @pytest.mark.asyncio
@@ -930,8 +941,8 @@ async def test_responses_streaming_isolates_text_content_parts(gateway_app):
         [
             (event, {"type": event, **identity, "content_index": 0, "delta": "<PERS"}),
             (event, {"type": event, **identity, "content_index": 1, "delta": "other <PERS"}),
-            (event, {"type": event, **identity, "content_index": 0, "delta": "ON_1>"}),
-            (done, {"type": done, **identity, "content_index": 0, "text": "<PERSON_1>"}),
+            (event, {"type": event, **identity, "content_index": 0, "delta": "ON_PVT_1>"}),
+            (done, {"type": done, **identity, "content_index": 0, "text": "<PERSON_PVT_1>"}),
             (done, {"type": done, **identity, "content_index": 1, "text": "other <PERS"}),
             ("response.completed", {"type": "response.completed"}),
         ]
@@ -956,7 +967,7 @@ async def test_responses_does_not_restore_previous_context_without_current_mappi
         {
             "id": "old",
             "output": [
-                {"type": "message", "content": [{"type": "output_text", "text": "<PERSON_1>"}]}
+                {"type": "message", "content": [{"type": "output_text", "text": "<PERSON_PVT_1>"}]}
             ],
         }
     )
@@ -969,7 +980,7 @@ async def test_responses_does_not_restore_previous_context_without_current_mappi
                 "output": [
                     {
                         "type": "message",
-                        "content": [{"type": "output_text", "text": r"\<PERSON_1>"}],
+                        "content": [{"type": "output_text", "text": r"\<PERSON_PVT_1>"}],
                     }
                 ],
             }
@@ -979,7 +990,7 @@ async def test_responses_does_not_restore_previous_context_without_current_mappi
             json={"model": "gpt-test", "previous_response_id": "old", "input": "Continue."},
         )
     assert current.status_code == 200
-    assert current.json()["output"][0]["content"][0]["text"] == r"\<PERSON_1>"
+    assert current.json()["output"][0]["content"][0]["text"] == r"\<PERSON_PVT_1>"
 
 
 @pytest.mark.asyncio

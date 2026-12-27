@@ -397,7 +397,7 @@ async def test_responses_function_call_arguments_enforce_block_gate():
                 "arguments": json.dumps({"email": "bob@leak.com"}),
             }
         ],
-        "metadata": {"privaite_map": {"<PERSON_1>": "attacker-controlled"}},
+        "metadata": {"privaite_map": {"<PERSON_PVT_1>": "attacker-controlled"}},
     }
 
     with pytest.raises(HTTPException) as ei:
@@ -753,7 +753,7 @@ async def test_pre_call_failure_clears_map_and_aborts_before_returning_data(monk
     messages = [{"role": "user", "content": "Marie Dupont"}]
     data = {
         "messages": messages,
-        "metadata": {"privaite_map": {"<PERSON_1>": "attacker-controlled"}},
+        "metadata": {"privaite_map": {"<PERSON_PVT_1>": "attacker-controlled"}},
     }
 
     with pytest.raises(RuntimeError, match="detector unavailable"):
@@ -848,7 +848,7 @@ async def test_streaming_flushes_tool_tail_on_same_finish_chunk():
 @pytest.mark.asyncio
 async def test_post_call_failure_hook_pops_map():
     gr = _guardrail()
-    rd = {"metadata": {"privaite_map": {"<PERSON_1>": "X"}, "other": 1}}
+    rd = {"metadata": {"privaite_map": {"<PERSON_PVT_1>": "X"}, "other": 1}}
     assert await gr.async_post_call_failure_hook(rd, RuntimeError("x"), None) is None
     assert "privaite_map" not in rd["metadata"]
     assert rd["metadata"]["other"] == 1
@@ -1350,7 +1350,7 @@ async def test_instructions_not_scanned_when_nothing_is_blocked():
 # Windows/UNC path carries backslashes. Spliced raw into an arguments string,
 # each of those characters breaks the client's json.loads.
 _SPECIALS_ORIGINAL = '12 "B" Street\\Unit 7\nParis'
-_SPECIALS_MAP = {"<LOCATION_1>": _SPECIALS_ORIGINAL}
+_SPECIALS_MAP = {"<LOCATION_PVT_1>": _SPECIALS_ORIGINAL}
 
 
 @pytest.mark.asyncio
@@ -1361,15 +1361,17 @@ async def test_post_call_tool_arguments_stay_valid_json_with_special_chars():
         content=None,
         tool_calls=[
             types.SimpleNamespace(
-                function=types.SimpleNamespace(arguments='{"to": "<LOCATION_1>", "urgent": true}')
+                function=types.SimpleNamespace(
+                    arguments='{"to": "<LOCATION_PVT_1>", "urgent": true}'
+                )
             ),
             types.SimpleNamespace(
-                function=types.SimpleNamespace(arguments='{"stops": ["<LOCATION_1>", 7]}')
+                function=types.SimpleNamespace(arguments='{"stops": ["<LOCATION_PVT_1>", 7]}')
             ),
             # Not JSON: the plain string restore stands, unescaped.
-            types.SimpleNamespace(function=types.SimpleNamespace(arguments="to=<LOCATION_1>")),
+            types.SimpleNamespace(function=types.SimpleNamespace(arguments="to=<LOCATION_PVT_1>")),
         ],
-        function_call=types.SimpleNamespace(arguments='{"to": "<LOCATION_1>"}'),
+        function_call=types.SimpleNamespace(arguments='{"to": "<LOCATION_PVT_1>"}'),
     )
     response = types.SimpleNamespace(choices=[types.SimpleNamespace(message=message)])
 
@@ -1395,9 +1397,9 @@ async def test_post_call_responses_arguments_stay_valid_json_with_special_chars(
     response = types.SimpleNamespace(
         choices=None,
         output=[
-            {"type": "function_call", "arguments": '{"to": "<LOCATION_1>"}'},
+            {"type": "function_call", "arguments": '{"to": "<LOCATION_PVT_1>"}'},
             {"type": "function_call", "arguments": raw},
-            {"type": "function_call", "arguments": r'{"to":"\u003cLOCATION_1\u003e"}'},
+            {"type": "function_call", "arguments": r'{"to":"\u003cLOCATION_PVT_1\u003e"}'},
         ],
     )
 
@@ -1436,7 +1438,7 @@ async def test_streaming_tool_arguments_stay_valid_json_with_special_chars():
     # the placeholder is split across two streamed argument fragments
     async def _source():
         yield _chunk('{"to": "<LOCA')
-        yield _chunk('TION_1>", "urgent": true}', finish="stop")
+        yield _chunk('TION_PVT_1>", "urgent": true}', finish="stop")
 
     out = ""
     async for chunk in gr.async_post_call_streaming_iterator_hook(None, _source(), data):
@@ -1691,19 +1693,19 @@ async def test_streaming_tails_on_real_litellm_chunks_stay_serializable():
 
 @pytest.mark.asyncio
 async def test_responses_placeholder_literal_in_instructions_is_never_issued():
-    # `instructions` is relayed verbatim: an "<EMAIL_ADDRESS_1>" in it must not
+    # `instructions` is relayed verbatim: an "<EMAIL_ADDRESS_PVT_1>" in it must not
     # also become the real address's placeholder, or the restore writes the
     # address into the model's copy of the literal.
     gr = _guardrail()
     data = {
-        "instructions": "Mail templates use <EMAIL_ADDRESS_1>.",
+        "instructions": "Mail templates use <EMAIL_ADDRESS_PVT_1>.",
         "input": "reach me at carol.smith@example.net",
     }
     data = await gr.async_pre_call_hook(None, None, data, "aresponses")
 
-    assert data["instructions"] == "Mail templates use <EMAIL_ADDRESS_1>."
-    assert data["input"] == "reach me at <EMAIL_ADDRESS_2>"
-    assert data["metadata"]["privaite_map"] == {"<EMAIL_ADDRESS_2>": "carol.smith@example.net"}
+    assert data["instructions"] == "Mail templates use <EMAIL_ADDRESS_PVT_1>."
+    assert data["input"] == "reach me at <EMAIL_ADDRESS_PVT_2>"
+    assert data["metadata"]["privaite_map"] == {"<EMAIL_ADDRESS_PVT_2>": "carol.smith@example.net"}
 
 
 @pytest.mark.asyncio
@@ -1712,13 +1714,13 @@ async def test_chat_placeholder_literal_in_tools_is_never_issued():
     data = {
         "messages": [{"role": "user", "content": "reach me at carol.smith@example.net"}],
         "tools": [
-            {"type": "function", "function": {"name": "t", "description": "<EMAIL_ADDRESS_1>"}}
+            {"type": "function", "function": {"name": "t", "description": "<EMAIL_ADDRESS_PVT_1>"}}
         ],
     }
     data = await gr.async_pre_call_hook(None, None, data, "completion")
 
-    assert data["messages"][0]["content"] == "reach me at <EMAIL_ADDRESS_2>"
-    assert data["tools"][0]["function"]["description"] == "<EMAIL_ADDRESS_1>"
+    assert data["messages"][0]["content"] == "reach me at <EMAIL_ADDRESS_PVT_2>"
+    assert data["tools"][0]["function"]["description"] == "<EMAIL_ADDRESS_PVT_1>"
 
 
 @pytest.mark.asyncio

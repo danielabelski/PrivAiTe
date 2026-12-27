@@ -201,7 +201,7 @@ What changes in practice:
   Presidio's name cues also produce. Unmasking `ORGANIZATION` removes the class
   names but leaves some persons in clear (the model sometimes calls a person an
   organization), so it stays masked by default.
-- **Names.** A full name is often masked word by word (`<PERSON_2> <PERSON_1>`).
+- **Names.** A full name is often masked word by word (`<PERSON_PVT_2> <PERSON_PVT_1>`).
   Short lower-case requests that name someone with no context ("call maria")
   are its weak spot; GLiNER PII finds 1 to 5 more of those names in 100.
 - **`ultrafast` without spaCy.** Presidio runs on blank spaCy pipelines: its

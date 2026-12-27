@@ -27,12 +27,18 @@ All notable changes to this project are documented here. The format follows
   behind its word, so a later mention without the word can be masked.
 
 ### Changed
+- Request-local placeholders carry a mark: `<PERSON_PVT_1>` instead of `<PERSON_1>`,
+  so a short one is recognizable without its brackets. `session_restore`
+  placeholders keep their format.
 - Default `presidio.languages` is now `en, ru, fr, de, es, pt`. The fast
   foreground needs no spaCy models; the spacy path fails fast on a missing model
   and `python -m privaite download-models` fetches the configured languages'
   models on demand. Detection never downloads at runtime.
 
 ### Fixed
+- A placeholder the model returned without its angle brackets (`EMAIL_ADDRESS_936...`
+  in a tool argument) is restored, streaming included. It used to reach the client
+  as is.
 - Gateway: the shared upstream client no longer stores provider cookies, which it
   sent with later requests of other callers. Cookies sent by the caller and
   `Set-Cookie` in the response are still relayed.

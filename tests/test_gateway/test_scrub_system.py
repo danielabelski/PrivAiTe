@@ -36,7 +36,7 @@ async def test_prompt_is_masked_and_stays_identical_as_the_conversation_grows(pa
             assert (await client.post(path, json=body)).status_code == 200
             assert OWNER.encode() not in upstream.request.content
             prompts.append(upstream.sent_json()[field])
-    assert prompts == ["Memory: the user is <PERSON_1>."] * 3
+    assert prompts == ["Memory: the user is <PERSON_PVT_1>."] * 3
 
 
 async def test_system_blocks_keep_their_cache_marker_and_the_reply_is_restored():
@@ -46,12 +46,12 @@ async def test_system_blocks_keep_their_cache_marker_and_the_reply_is_restored()
         {"type": "text", "text": "Rules."},
         {"type": "text", "text": f"User {OWNER}", **cache},
     ]
-    upstream.set_json({"content": [{"type": "text", "text": "Hello <PERSON_1>"}]})
+    upstream.set_json({"content": [{"type": "text", "text": "Hello <PERSON_PVT_1>"}]})
     async with _client(app) as client:
         reply = await client.post("/v1/messages", json=_request("/v1/messages", system, ["hi"]))
     assert upstream.sent_json()["system"] == [
         {"type": "text", "text": "Rules."},
-        {"type": "text", "text": "User <PERSON_1>", **cache},
+        {"type": "text", "text": "User <PERSON_PVT_1>", **cache},
     ]
     assert reply.json()["content"][0]["text"] == f"Hello {OWNER}"
 

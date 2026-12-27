@@ -378,7 +378,7 @@ async def test_inlet_failure_clears_map_and_aborts_before_returning_body(monkeyp
 
     monkeypatch.setattr(flt, "_engine_for", _failing_engine_for)
     body = {"messages": [{"role": "user", "content": "Marie Dupont"}]}
-    meta = {"privaite_map": {"<PERSON_1>": "attacker-controlled"}}
+    meta = {"privaite_map": {"<PERSON_PVT_1>": "attacker-controlled"}}
 
     with pytest.raises(RuntimeError, match="detector unavailable"):
         await flt.inlet(body, meta)
@@ -399,18 +399,22 @@ async def test_outlet_output_arguments_stay_valid_json_with_special_chars():
     flt.valves.preset = "light"
     flt.valves.languages = "en"
 
-    meta: dict = {"privaite_map": {"<LOCATION_1>": original}}
+    meta: dict = {"privaite_map": {"<LOCATION_PVT_1>": original}}
     raw = '{"b":1,"a":"x\\u00e9"}'
     output = [
-        {"type": "function_call", "name": "ship", "arguments": '{"to": "<LOCATION_1>"}'},
+        {"type": "function_call", "name": "ship", "arguments": '{"to": "<LOCATION_PVT_1>"}'},
         {"type": "function_call", "name": "noop", "arguments": raw},
-        {"type": "function_call", "name": "tour", "arguments": '{"stops": ["<LOCATION_1>", 7]}'},
+        {
+            "type": "function_call",
+            "name": "tour",
+            "arguments": '{"stops": ["<LOCATION_PVT_1>", 7]}',
+        },
         # Not JSON: the plain string restore stands, unescaped.
-        {"type": "function_call", "name": "plain", "arguments": "to=<LOCATION_1>"},
+        {"type": "function_call", "name": "plain", "arguments": "to=<LOCATION_PVT_1>"},
         {
             "type": "function_call",
             "name": "escaped",
-            "arguments": r'{"to":"\u003cLOCATION_1\u003e"}',
+            "arguments": r'{"to":"\u003cLOCATION_PVT_1\u003e"}',
         },
     ]
     reply = {"messages": [{"role": "assistant", "content": "", "output": output}]}
@@ -429,7 +433,7 @@ async def test_outlet_output_arguments_stay_valid_json_with_special_chars():
 @pytest.mark.asyncio
 async def test_inlet_never_issues_a_placeholder_literal_from_the_body():
     # Open WebUI's body carries more than messages (tools with native function
-    # calling): a "<EMAIL_ADDRESS_1>" there must keep that number to itself.
+    # calling): a "<EMAIL_ADDRESS_PVT_1>" there must keep that number to itself.
     module = _load_filter()
     flt = module.Filter()
     flt.valves.preset = "light"
@@ -438,14 +442,14 @@ async def test_inlet_never_issues_a_placeholder_literal_from_the_body():
     body = {
         "messages": [{"role": "user", "content": "reach me at carol.smith@example.net"}],
         "tools": [
-            {"type": "function", "function": {"name": "t", "description": "<EMAIL_ADDRESS_1>"}}
+            {"type": "function", "function": {"name": "t", "description": "<EMAIL_ADDRESS_PVT_1>"}}
         ],
     }
 
     out = await flt.inlet(body, meta)
 
-    assert out["messages"][0]["content"] == "reach me at <EMAIL_ADDRESS_2>"
-    assert meta["privaite_map"] == {"<EMAIL_ADDRESS_2>": "carol.smith@example.net"}
+    assert out["messages"][0]["content"] == "reach me at <EMAIL_ADDRESS_PVT_2>"
+    assert meta["privaite_map"] == {"<EMAIL_ADDRESS_PVT_2>": "carol.smith@example.net"}
 
 
 @pytest.mark.parametrize(

@@ -27,11 +27,11 @@ ADMIN_EMAIL=marie@example.com
 # the provider receives:
 OPENAI_API_KEY=[SECRET]
 DB_PASSWORD=[SECRET]
-ADMIN_EMAIL=<EMAIL_ADDRESS_1>
+ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 ```
 
 That is real engine output with the shipped config, not a mock-up. In the reply,
-`<EMAIL_ADDRESS_1>` becomes the real address again, streaming included.
+`<EMAIL_ADDRESS_PVT_1>` becomes the real address again, streaming included.
 `[SECRET]` does not come back: the shipped configs redact secrets and mask card
 numbers for good
 ([entity overrides](configuration.md#entity-overrides-per-type-methods)).
@@ -74,7 +74,7 @@ variables where secrets live. That is the gap PrivAiTe was built for.
 
 1. You point your OpenAI-compatible client at PrivAiTe instead of the provider.
 2. On the way out, it detects personal data and replaces each item with a
-   stand-in. A placeholder like `<PERSON_1>`, or a realistic fake, your choice.
+   stand-in. A placeholder like `<PERSON_PVT_1>`, or a realistic fake, your choice.
    The mapping stays in memory on your machine for the length of the request.
 3. On the way back, it restores the real values in the response, including inside
    tool-call arguments, so your application receives what it expected.

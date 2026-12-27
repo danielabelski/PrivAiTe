@@ -101,11 +101,11 @@ async def test_plaintext_placeholder_literals_are_reserved_before_content_scan(f
     engine, _ = make_engine()
     messages = [
         {"role": "user", "content": FIRST},
-        {"role": "assistant", **message_field(field, "fixture <SECRET_1>; " + SECOND)},
+        {"role": "assistant", **message_field(field, "fixture <SECRET_PVT_1>; " + SECOND)},
     ]
     out, mapping = await engine.process_request(messages)
-    assert out[0]["content"] == "<SECRET_2>"
-    assert field_value(out[1], field) == "fixture <SECRET_1>; <SECRET_3>"
+    assert out[0]["content"] == "<SECRET_PVT_2>"
+    assert field_value(out[1], field) == "fixture <SECRET_PVT_1>; <SECRET_PVT_3>"
     assert engine.restore_document(out, mapping) == messages
 
 
@@ -114,12 +114,12 @@ async def test_plaintext_placeholder_literals_are_reserved_before_content_scan(f
 async def test_system_passthrough_still_skips_plaintext_and_reserves_its_literals(field: str):
     engine, detector = make_engine(passthrough={"system_messages": True})
     messages = [
-        {"role": "system", **message_field(field, FIRST + " <SECRET_1>")},
+        {"role": "system", **message_field(field, FIRST + " <SECRET_PVT_1>")},
         {"role": "assistant", **message_field(field, SECOND)},
     ]
     out, mapping = await engine.process_request(messages)
     assert out[0] == messages[0]
-    assert field_value(out[1], field) == "<SECRET_2>"
+    assert field_value(out[1], field) == "<SECRET_PVT_2>"
     assert mapping.get_fake(FIRST) is None
     assert detector.calls == 1
 
@@ -132,7 +132,7 @@ async def test_tool_passthrough_does_not_skip_plaintext_metadata(field: str):
     messages = [{"role": "assistant", "tool_calls": calls, **message_field(field, SECOND)}]
     out, mapping = await engine.process_request(messages)
     assert out[0]["tool_calls"] == calls
-    assert field_value(out[0], field) == "<SECRET_1>"
+    assert field_value(out[0], field) == "<SECRET_PVT_1>"
     assert mapping.get_fake(FIRST) is None
 
 
@@ -188,7 +188,7 @@ async def test_plaintext_metadata_failure_is_sanitized_and_never_cached(field: s
 async def test_chat_endpoint_rescrubs_restored_metadata_before_forwarding(field: str, stream: bool):
     app, router = _make_app()
     app.state.pii_engine, _ = make_engine()
-    echoed = message_field(field, "<SECRET_1>; <SECRET_2>")
+    echoed = message_field(field, "<SECRET_PVT_1>; <SECRET_PVT_2>")
     router.response_message_extra = echoed
     router.stream_deltas = [echoed]
     initial = {"role": "tool", "content": TEXT}
@@ -211,7 +211,7 @@ async def test_chat_endpoint_rescrubs_restored_metadata_before_forwarding(field:
     assert second.status_code == 200
     sent = router.received_messages[1]
     assert FIRST not in json.dumps(sent) and SECOND not in json.dumps(sent)
-    assert field_value(sent, field) == "<SECRET_1>; <SECRET_2>"
+    assert field_value(sent, field) == "<SECRET_PVT_1>; <SECRET_PVT_2>"
     if stream:
         deltas = [p["choices"][0]["delta"] for p in _sse_payloads(second.text)]
         assert "".join(field_value(delta, field) or "" for delta in deltas) == restored_text

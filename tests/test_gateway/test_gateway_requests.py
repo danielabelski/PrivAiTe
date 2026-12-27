@@ -72,13 +72,14 @@ async def test_anthropic_request_scrubbed_system_tools_thinking_untouched(gatewa
     assert sent["messages"][1]["content"][0] == body["messages"][1]["content"][0]
 
     # User text, text blocks, tool_use input and tool_result content ARE scrubbed.
-    assert sent["messages"][0]["content"] == "Contact <PERSON_1> please"
-    assert sent["messages"][1]["content"][1]["text"] == "Emailing <EMAIL_ADDRESS_1> now"
+    assert sent["messages"][0]["content"] == "Contact <PERSON_PVT_1> please"
+    assert sent["messages"][1]["content"][1]["text"] == "Emailing <EMAIL_ADDRESS_PVT_1> now"
     tool_input = sent["messages"][1]["content"][2]["input"]
-    assert tool_input["to"] == "<EMAIL_ADDRESS_1>"
+    assert tool_input["to"] == "<EMAIL_ADDRESS_PVT_1>"
     assert tool_input["count"] == 3
     assert (
-        sent["messages"][2]["content"][0]["content"][0]["text"] == "delivered to <EMAIL_ADDRESS_1>"
+        sent["messages"][2]["content"][0]["content"][0]["text"]
+        == "delivered to <EMAIL_ADDRESS_PVT_1>"
     )
 
     # No raw PII anywhere outside system/tools/thinking.
@@ -142,10 +143,10 @@ async def test_anthropic_server_and_mcp_tool_blocks_scrubbed(gateway_app):
     blocks = sent["messages"][0]["content"]
     # Thinking stays untouched, exactly as before.
     assert blocks[0] == thinking
-    assert blocks[1]["input"] == {"query": "who is <PERSON_1>"}
-    assert blocks[2]["input"] == {"email": "<EMAIL_ADDRESS_1>"}
+    assert blocks[1]["input"] == {"query": "who is <PERSON_PVT_1>"}
+    assert blocks[2]["input"] == {"email": "<EMAIL_ADDRESS_PVT_1>"}
     result = sent["messages"][1]["content"][0]
-    assert result["content"][0]["text"] == "record of <EMAIL_ADDRESS_1>"
+    assert result["content"][0]["text"] == "record of <EMAIL_ADDRESS_PVT_1>"
     assert result["is_error"] is False
     # The planted values reach the upstream nowhere outside the thinking block.
     forwarded = json.dumps([blocks[1], blocks[2], sent["messages"][1]])
@@ -205,17 +206,17 @@ async def test_anthropic_document_and_search_result_plaintext_scrubbed(gateway_a
 
     assert resp.status_code == 200
     blocks = upstream.sent_json()["messages"][0]["content"]
-    assert blocks[0]["title"] == "notes on <PERSON_1>"
-    assert blocks[0]["context"] == "sent by <PERSON_1>"
-    assert blocks[0]["source"]["data"] == "contact <EMAIL_ADDRESS_1>"
+    assert blocks[0]["title"] == "notes on <PERSON_PVT_1>"
+    assert blocks[0]["context"] == "sent by <PERSON_PVT_1>"
+    assert blocks[0]["source"]["data"] == "contact <EMAIL_ADDRESS_PVT_1>"
     assert blocks[0]["source"]["media_type"] == "text/plain"
-    assert blocks[1]["source"]["content"][0]["text"] == "call <PERSON_1>"
+    assert blocks[1]["source"]["content"][0]["text"] == "call <PERSON_PVT_1>"
     # Binary source relayed whole; its sibling title is still plaintext.
     assert blocks[2]["source"] == base64_source
-    assert blocks[2]["title"] == "<PERSON_1> file"
-    assert blocks[3]["title"] == "<PERSON_1> profile"
-    assert blocks[3]["source"] == "https://intranet.example/people/<EMAIL_ADDRESS_1>"
-    assert blocks[3]["content"][0]["text"] == "reach <EMAIL_ADDRESS_1>"
+    assert blocks[2]["title"] == "<PERSON_PVT_1> file"
+    assert blocks[3]["title"] == "<PERSON_PVT_1> profile"
+    assert blocks[3]["source"] == "https://intranet.example/people/<EMAIL_ADDRESS_PVT_1>"
+    assert blocks[3]["content"][0]["text"] == "reach <EMAIL_ADDRESS_PVT_1>"
     # Outside the binary payload, no planted value survives.
     forwarded = json.dumps(blocks[:2] + blocks[3:])
     assert "Marie Dupont" not in forwarded
@@ -265,13 +266,13 @@ async def test_anthropic_edge_block_shapes_pass_through_without_corruption(gatew
     blocks = upstream.sent_json()["messages"][0]["content"]
     assert blocks[0] == {"type": "tool_use", "id": "t1", "name": "noop"}
     assert blocks[1] == {"type": "tool_result", "tool_use_id": "t1"}
-    assert blocks[2]["content"] == "found <EMAIL_ADDRESS_1>"
+    assert blocks[2]["content"] == "found <EMAIL_ADDRESS_PVT_1>"
     # A bare string inside a result content list is user text: scanned, while
     # the non-text 7 passes through.
-    assert blocks[3]["content"] == ["bare note for <EMAIL_ADDRESS_1>", 7]
+    assert blocks[3]["content"] == ["bare note for <EMAIL_ADDRESS_PVT_1>", 7]
     assert blocks[4] == {"type": "tool_result", "tool_use_id": "t3", "content": 5}
     assert blocks[5] == image_block
-    assert blocks[6] == {"type": "document", "source": None, "title": "file of <PERSON_1>"}
+    assert blocks[6] == {"type": "document", "source": None, "title": "file of <PERSON_PVT_1>"}
 
 
 @pytest.mark.asyncio
@@ -337,14 +338,14 @@ async def test_anthropic_unknown_block_types_scanned_opaque_fields_untouched(gat
     assert blocks[0] == thinking
     assert blocks[1] == redacted
     search_result = blocks[2]["content"][0]
-    assert search_result["title"] == "profile of <PERSON_1>"
-    assert search_result["url"] == "https://intranet.example/people/<EMAIL_ADDRESS_1>"
+    assert search_result["title"] == "profile of <PERSON_PVT_1>"
+    assert search_result["url"] == "https://intranet.example/people/<EMAIL_ADDRESS_PVT_1>"
     # The encrypted payload is provider-validated: never read, never rewritten.
     assert search_result["encrypted_content"] == encrypted
-    assert blocks[3]["content"]["stdout"] == "owner <PERSON_1> <<EMAIL_ADDRESS_1>>"
+    assert blocks[3]["content"]["stdout"] == "owner <PERSON_PVT_1> <<EMAIL_ADDRESS_PVT_1>>"
     assert blocks[3]["content"]["return_code"] == 0
-    assert blocks[4]["text"] == "note about <PERSON_1>"
-    assert blocks[4]["input"] == {"to": "<EMAIL_ADDRESS_1>", "count": 3}
+    assert blocks[4]["text"] == "note about <PERSON_PVT_1>"
+    assert blocks[4]["input"] == {"to": "<EMAIL_ADDRESS_PVT_1>", "count": 3}
     assert blocks[4]["id"] == "fb_1"
     # Outside thinking and the encrypted blob, no planted value reaches upstream.
     forwarded = json.dumps(blocks[2:]).replace(encrypted, "")
@@ -393,8 +394,8 @@ async def test_anthropic_unknown_block_binary_source_relayed_byte_for_byte(gatew
     assert resp.status_code == 200
     blocks = upstream.sent_json()["messages"][0]["content"]
     assert blocks[0]["source"] == binary_source
-    assert blocks[0]["title"] == "photo of <PERSON_1>"
-    assert blocks[1]["source"]["data"] == "call <EMAIL_ADDRESS_1>"
+    assert blocks[0]["title"] == "photo of <PERSON_PVT_1>"
+    assert blocks[1]["source"]["data"] == "call <EMAIL_ADDRESS_PVT_1>"
     assert blocks[1]["source"]["media_type"] == "text/plain"
     # A pointer source is dereferenced by the provider: relayed as it came in.
     assert blocks[2] == body["messages"][0]["content"][2]
@@ -415,7 +416,7 @@ async def test_count_tokens_scrubbed_and_query_relayed(gateway_app):
     assert resp.status_code == 200
     assert upstream.request.url.path.endswith("/v1/messages/count_tokens")
     assert upstream.request.url.query == b"beta=true"
-    assert upstream.sent_json()["messages"][0]["content"] == "hi <PERSON_1>"
+    assert upstream.sent_json()["messages"][0]["content"] == "hi <PERSON_PVT_1>"
 
 
 @pytest.mark.asyncio
@@ -447,11 +448,11 @@ async def test_responses_request_scrubbed_instructions_untouched(gateway_app):
     sent = upstream.sent_json()
 
     assert sent["instructions"] == body["instructions"]
-    assert sent["input"][0]["content"][0]["text"] == "email <EMAIL_ADDRESS_1>"
+    assert sent["input"][0]["content"][0]["text"] == "email <EMAIL_ADDRESS_PVT_1>"
     args = json.loads(sent["input"][1]["arguments"])
-    assert args == {"to": "<EMAIL_ADDRESS_1>", "urgent": True}
-    assert sent["input"][2]["output"] == "sent to <EMAIL_ADDRESS_1>"
-    assert sent["input"][3] == "note from <PERSON_1>"
+    assert args == {"to": "<EMAIL_ADDRESS_PVT_1>", "urgent": True}
+    assert sent["input"][2]["output"] == "sent to <EMAIL_ADDRESS_PVT_1>"
+    assert sent["input"][3] == "note from <PERSON_PVT_1>"
 
 
 @pytest.mark.asyncio
@@ -459,7 +460,7 @@ async def test_responses_string_input_scrubbed(gateway_app):
     app, upstream = gateway_app
     async with _client(app) as client:
         await client.post("/v1/responses", json={"model": "gpt-test", "input": "call Marie Dupont"})
-    assert upstream.sent_json()["input"] == "call <PERSON_1>"
+    assert upstream.sent_json()["input"] == "call <PERSON_PVT_1>"
 
 
 @pytest.mark.asyncio
@@ -490,7 +491,7 @@ async def test_responses_role_item_without_content_not_injected(gateway_app):
     assert sent["input"][0] == developer_item
     assert "content" not in sent["input"][0]
     # The real user item is still scrubbed.
-    assert sent["input"][1]["content"] == "hi <PERSON_1>"
+    assert sent["input"][1]["content"] == "hi <PERSON_PVT_1>"
 
 
 @pytest.mark.asyncio
@@ -524,7 +525,7 @@ async def test_responses_tool_call_output_scrubbed_reasoning_untouched(gateway_a
     assert resp.status_code == 200
     sent = upstream.sent_json()
     # The file contents that came back through the shell tool are scrubbed.
-    assert sent["input"][1]["output"][0]["text"] == "owner <PERSON_1>, <EMAIL_ADDRESS_1>"
+    assert sent["input"][1]["output"][0]["text"] == "owner <PERSON_PVT_1>, <EMAIL_ADDRESS_PVT_1>"
     # Reasoning is relayed byte-for-byte: its encrypted content is opaque and
     # must never be scanned or rewritten (doing so would corrupt it).
     assert sent["input"][2] == reasoning_item
@@ -581,10 +582,10 @@ async def test_responses_codex_capture_shape_scrubbed_tools_item_untouched(gatew
     # Tool definitions are not a scanned surface: byte-for-byte, no injected
     # content key on the role-bearing tools item.
     assert sent[0] == tools_item
-    assert sent[1]["content"][0]["text"] == "read the file of <PERSON_1>"
+    assert sent[1]["content"][0]["text"] == "read the file of <PERSON_PVT_1>"
     assert sent[1]["phase"] == "input"
-    assert sent[2]["input"] == "grep <EMAIL_ADDRESS_1> notes.txt"
-    assert sent[3]["output"][0]["text"] == "found <EMAIL_ADDRESS_1>"
+    assert sent[2]["input"] == "grep <EMAIL_ADDRESS_PVT_1> notes.txt"
+    assert sent[3]["output"][0]["text"] == "found <EMAIL_ADDRESS_PVT_1>"
 
 
 @pytest.mark.asyncio
@@ -618,9 +619,9 @@ async def test_responses_computer_call_action_scrubbed_screenshot_untouched(gate
             screenshot_item,
         ],
     )
-    assert sent[0]["action"] == {"type": "type", "text": "<PERSON_1>"}
+    assert sent[0]["action"] == {"type": "type", "text": "<PERSON_PVT_1>"}
     assert sent[0]["actions"][0] == {"type": "keypress", "keys": ["ctrl", "v"]}
-    assert sent[0]["actions"][1]["text"] == "<EMAIL_ADDRESS_1>"
+    assert sent[0]["actions"][1]["text"] == "<EMAIL_ADDRESS_PVT_1>"
     assert sent[1] == screenshot_item
 
 
@@ -676,15 +677,15 @@ async def test_responses_shell_and_patch_calls_scrubbed(gateway_app):
             },
         ],
     )
-    assert sent[0]["action"]["command"] == ["echo", "<PERSON_1>"]
-    assert sent[0]["action"]["env"] == {"OWNER": "<EMAIL_ADDRESS_1>"}
-    assert sent[1]["output"] == "hello <PERSON_1>"
-    assert sent[2]["action"]["commands"] == ["grep <EMAIL_ADDRESS_1> notes.txt"]
+    assert sent[0]["action"]["command"] == ["echo", "<PERSON_PVT_1>"]
+    assert sent[0]["action"]["env"] == {"OWNER": "<EMAIL_ADDRESS_PVT_1>"}
+    assert sent[1]["output"] == "hello <PERSON_PVT_1>"
+    assert sent[2]["action"]["commands"] == ["grep <EMAIL_ADDRESS_PVT_1> notes.txt"]
     assert sent[2]["action"]["timeout_ms"] == 1000
-    assert sent[3]["output"][0]["stdout"] == "notes.txt:<EMAIL_ADDRESS_1>"
+    assert sent[3]["output"][0]["stdout"] == "notes.txt:<EMAIL_ADDRESS_PVT_1>"
     assert sent[3]["output"][0]["outcome"] == {"type": "exit", "exit_code": 0}
-    assert sent[4]["operation"]["diff"] == "+contact <PERSON_1>"
-    assert sent[5]["output"] == "updated the line naming <PERSON_1>"
+    assert sent[4]["operation"]["diff"] == "+contact <PERSON_PVT_1>"
+    assert sent[5]["output"] == "updated the line naming <PERSON_PVT_1>"
 
 
 @pytest.mark.asyncio
@@ -726,11 +727,11 @@ async def test_responses_search_and_interpreter_calls_scrubbed(gateway_app):
             },
         ],
     )
-    assert sent[0]["action"]["query"] == "who is <PERSON_1>"
-    assert sent[1]["queries"] == ["contract of <PERSON_1>"]
-    assert sent[1]["results"][0]["text"] == "signed by <EMAIL_ADDRESS_1>"
-    assert sent[2]["code"] == "send('<EMAIL_ADDRESS_1>')"
-    assert sent[2]["outputs"][0]["logs"] == "emailed <PERSON_1>"
+    assert sent[0]["action"]["query"] == "who is <PERSON_PVT_1>"
+    assert sent[1]["queries"] == ["contract of <PERSON_PVT_1>"]
+    assert sent[1]["results"][0]["text"] == "signed by <EMAIL_ADDRESS_PVT_1>"
+    assert sent[2]["code"] == "send('<EMAIL_ADDRESS_PVT_1>')"
+    assert sent[2]["outputs"][0]["logs"] == "emailed <PERSON_PVT_1>"
     # An interpreter image output is binary: relayed whole, never rewritten.
     assert sent[2]["outputs"][1] == image_output
 
@@ -774,12 +775,12 @@ async def test_responses_mcp_and_program_items_scrub_every_text_field(gateway_ap
             },
         ],
     )
-    assert json.loads(sent[0]["arguments"]) == {"who": "<PERSON_1>"}
-    assert sent[0]["output"] == "found <EMAIL_ADDRESS_1>"
-    assert json.loads(sent[1]["arguments"]) == {"who": "<PERSON_1>"}
-    assert sent[2]["reason"] == "never email <EMAIL_ADDRESS_1>"
-    assert sent[3]["code"] == "email('<EMAIL_ADDRESS_1>')"
-    assert sent[4]["result"] == "emailed <PERSON_1>"
+    assert json.loads(sent[0]["arguments"]) == {"who": "<PERSON_PVT_1>"}
+    assert sent[0]["output"] == "found <EMAIL_ADDRESS_PVT_1>"
+    assert json.loads(sent[1]["arguments"]) == {"who": "<PERSON_PVT_1>"}
+    assert sent[2]["reason"] == "never email <EMAIL_ADDRESS_PVT_1>"
+    assert sent[3]["code"] == "email('<EMAIL_ADDRESS_PVT_1>')"
+    assert sent[4]["result"] == "emailed <PERSON_PVT_1>"
     assert "Marie Dupont" not in json.dumps(sent)
     assert "marie@acme.com" not in json.dumps(sent)
 
@@ -831,11 +832,11 @@ async def test_responses_output_image_part_untouched_refusal_scrubbed(gateway_ap
             },
         ],
     )
-    assert sent[0]["output"][0]["text"] == "sent to <EMAIL_ADDRESS_1>"
+    assert sent[0]["output"][0]["text"] == "sent to <EMAIL_ADDRESS_PVT_1>"
     assert sent[0]["output"][1] == image_part
     # A restored refusal echoed back on the next turn carries real values,
     # exactly like assistant text: it must be scrubbed.
-    assert sent[1]["content"][0]["refusal"] == "I will not email <PERSON_1>"
+    assert sent[1]["content"][0]["refusal"] == "I will not email <PERSON_PVT_1>"
 
 
 @pytest.mark.asyncio
@@ -869,11 +870,11 @@ async def test_responses_edge_shapes_scrubbed_without_corruption(gateway_app):
     assert sent[0] == 42
     assert sent[1] == {"role": "user", "content": None}
     assert sent[2]["content"] == [
-        "bare <PERSON_1> string",
+        "bare <PERSON_PVT_1> string",
         17,
-        {"type": "input_text", "text": "note <EMAIL_ADDRESS_1>"},
+        {"type": "input_text", "text": "note <EMAIL_ADDRESS_PVT_1>"},
     ]
-    assert sent[3]["arguments"] == "not json <PERSON_1>"
+    assert sent[3]["arguments"] == "not json <PERSON_PVT_1>"
 
 
 @pytest.mark.asyncio
@@ -899,8 +900,8 @@ async def test_responses_prompt_variables_scrubbed(gateway_app):
     sent = upstream.sent_json()
     assert sent["prompt"]["id"] == "pmpt_1"
     variables = sent["prompt"]["variables"]
-    assert variables["customer"] == "<PERSON_1>"
-    assert variables["note"]["text"] == "email <EMAIL_ADDRESS_1>"
+    assert variables["customer"] == "<PERSON_PVT_1>"
+    assert variables["note"]["text"] == "email <EMAIL_ADDRESS_PVT_1>"
     # File payloads are binary: relayed whole, never rewritten.
     assert variables["attachment"] == file_variable
 
@@ -1039,7 +1040,7 @@ async def test_block_gate_leaves_unblocked_system_and_instructions_verbatim():
     assert resp.status_code == 200
     sent = upstream.sent_json()
     assert sent["system"] == system
-    assert sent["messages"][0]["content"] == "ping <PERSON_1>"
+    assert sent["messages"][0]["content"] == "ping <PERSON_PVT_1>"
 
     app, upstream = make_gateway_app(block_entities=["US_SSN"])
     instructions = "You are Codex, assistant of Marie Dupont (marie@acme.com)."
@@ -1051,7 +1052,7 @@ async def test_block_gate_leaves_unblocked_system_and_instructions_verbatim():
     assert resp.status_code == 200
     sent = upstream.sent_json()
     assert sent["instructions"] == instructions
-    assert sent["input"] == "ping <PERSON_1>"
+    assert sent["input"] == "ping <PERSON_PVT_1>"
 
 
 @pytest.mark.asyncio

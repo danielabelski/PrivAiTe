@@ -84,7 +84,7 @@ async def test_multimodal_text_part_anonymized():
     parts = out[0]["content"]
 
     assert "Marie Dupont" not in parts[0]["text"]
-    assert "<PERSON_1>" in parts[0]["text"]
+    assert "<PERSON_PVT_1>" in parts[0]["text"]
     # Non-text parts are passed through untouched.
     assert parts[1] == messages[0]["content"][1]
     assert not mapping.is_empty
@@ -114,7 +114,7 @@ async def test_tool_call_arguments_anonymized():
 
     assert fn["name"] == "send_email"  # function name is never touched
     assert parsed["count"] == 3  # non-string values preserved
-    assert parsed["name"] == "<PERSON_1>"
+    assert parsed["name"] == "<PERSON_PVT_1>"
     assert "marie@acme.com" not in fn["arguments"]
     assert out[0]["content"] is None  # None content preserved as-is
 
@@ -131,7 +131,7 @@ async def test_bare_string_in_content_list_is_scanned_and_blockable():
     out, mapping = await engine.process_request(messages)
 
     assert "Marie Dupont" not in json.dumps(out)
-    assert "<PERSON_1>" in out[0]["content"][0]
+    assert "<PERSON_PVT_1>" in out[0]["content"][0]
     assert out[0]["content"][1] == 42
     assert not mapping.is_empty
 
@@ -184,7 +184,7 @@ async def test_numeric_json_value_with_pii_is_masked():
     out, _ = await engine.process_request(messages)
     parsed = json.loads(out[0]["tool_calls"][0]["function"]["arguments"])
 
-    assert parsed["card"] == "<CREDIT_CARD_1>"  # detected in the number, masked
+    assert parsed["card"] == "<CREDIT_CARD_PVT_1>"  # detected in the number, masked
     assert parsed["qty"] == 2  # ordinary number keeps its int type
     assert "4111111111111111" not in out[0]["tool_calls"][0]["function"]["arguments"]
 
@@ -274,7 +274,7 @@ async def test_plain_string_content_still_works():
     out, mapping = await engine.process_request(messages)
 
     assert "marie@acme.com" not in out[0]["content"]
-    assert "<EMAIL_ADDRESS_1>" in out[0]["content"]
+    assert "<EMAIL_ADDRESS_PVT_1>" in out[0]["content"]
     restored = await engine.process_response(out[0]["content"], mapping)
     assert "marie@acme.com" in restored
 
@@ -327,7 +327,7 @@ async def test_strict_mode_allows_text_and_media_parts():
         }
     ]
     out, _ = await engine.process_request(messages)
-    assert "<PERSON_1>" in out[0]["content"][0]["text"]
+    assert "<PERSON_PVT_1>" in out[0]["content"][0]["text"]
 
 
 @pytest.mark.asyncio
@@ -345,17 +345,20 @@ async def test_placeholder_literals_anywhere_in_the_request_keep_their_number():
     engine = _make_engine()
     messages = [
         {"role": "user", "content": "Contact Marie Dupont at marie@acme.com"},
-        {"role": "tool", "content": "fixture: expected '<PERSON_1>'"},
+        {"role": "tool", "content": "fixture: expected '<PERSON_PVT_1>'"},
     ]
-    tools = {"tools": [{"function": {"description": "Mails <EMAIL_ADDRESS_1>"}}]}
+    tools = {"tools": [{"function": {"description": "Mails <EMAIL_ADDRESS_PVT_1>"}}]}
 
     out, mapping = await engine.process_request(messages, tools)
 
-    assert out[0]["content"] == "Contact <PERSON_2> at <EMAIL_ADDRESS_2>"
-    assert out[1]["content"] == "fixture: expected '<PERSON_1>'"
-    reply = "<PERSON_2> matches <PERSON_1>, mailed <EMAIL_ADDRESS_2> via <EMAIL_ADDRESS_1>"
+    assert out[0]["content"] == "Contact <PERSON_PVT_2> at <EMAIL_ADDRESS_PVT_2>"
+    assert out[1]["content"] == "fixture: expected '<PERSON_PVT_1>'"
+    reply = (
+        "<PERSON_PVT_2> matches <PERSON_PVT_1>, "
+        "mailed <EMAIL_ADDRESS_PVT_2> via <EMAIL_ADDRESS_PVT_1>"
+    )
     assert await engine.process_response(reply, mapping) == (
-        "Marie Dupont matches <PERSON_1>, mailed marie@acme.com via <EMAIL_ADDRESS_1>"
+        "Marie Dupont matches <PERSON_PVT_1>, mailed marie@acme.com via <EMAIL_ADDRESS_PVT_1>"
     )
 
 
@@ -363,11 +366,11 @@ async def test_placeholder_literals_anywhere_in_the_request_keep_their_number():
 async def test_placeholder_literal_in_a_passthrough_system_message_is_reserved():
     engine = _make_engine(passthrough=PassthroughConfig(system_messages=True))
     messages = [
-        {"role": "system", "content": "Greet <PERSON_1> by name."},
+        {"role": "system", "content": "Greet <PERSON_PVT_1> by name."},
         {"role": "user", "content": "I am Marie Dupont"},
     ]
 
     out, _ = await engine.process_request(messages)
 
-    assert out[0]["content"] == "Greet <PERSON_1> by name."
-    assert out[1]["content"] == "I am <PERSON_2>"
+    assert out[0]["content"] == "Greet <PERSON_PVT_1> by name."
+    assert out[1]["content"] == "I am <PERSON_PVT_2>"

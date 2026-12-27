@@ -73,7 +73,7 @@ async def test_adaptive_date_signatures_and_overlapping_secrets(tmp_path, profil
             )
             if not masks_date:
                 masked, mapping = await engine.scrub_document(text)
-                assert masked == "Plan for 14 <SECRET_1>."
+                assert masked == "Plan for 14 <SECRET_PVT_1>."
                 assert engine.restore_document(masked, mapping) == text
         finally:
             await engine.shutdown()

@@ -28,7 +28,7 @@ _ANTHROPIC_REPLY = {
     "id": "msg_1",
     "type": "message",
     "role": "assistant",
-    "content": [{"type": "text", "text": "I contacted <PERSON_1>."}],
+    "content": [{"type": "text", "text": "I contacted <PERSON_PVT_1>."}],
 }
 
 

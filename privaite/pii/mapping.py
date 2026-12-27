@@ -14,10 +14,52 @@ from typing import Any
 # match only reserves a string no placeholder would ever take.
 PLACEHOLDER_LITERAL = re.compile(r"<([^<>]{1,100}?)_(\d+)>")
 
+# Marks a request-local number, so the short tag is recognizable without its
+# brackets: PERSON_1 is an ordinary identifier, PERSON_PVT_1 is not.
+_SHORT_MARK = "_PVT"
+
+# The same tag after a model dropped the brackets. Only a marked short number or
+# a long keyed one (session_restore) is distinctive enough to restore like this.
+BARE_PLACEHOLDER = re.compile(
+    r"(?<![A-Z0-9_])[A-Z][A-Z0-9_]{0,99}?_(?:PVT_\d{1,9}|\d{16,64})(?!\d)", re.ASCII
+)
+_PLACEHOLDER = re.compile(f"{PLACEHOLDER_LITERAL.pattern}|{BARE_PLACEHOLDER.pattern}", re.ASCII)
+
 
 @lru_cache(maxsize=65536)
 def is_placeholder(fake: str) -> bool:
     return PLACEHOLDER_LITERAL.fullmatch(fake) is not None
+
+
+def bare_placeholder(fake: str) -> str | None:
+    """The tag without its brackets, when that form is safe to restore."""
+    bare = fake[1:-1]
+    return bare if is_placeholder(fake) and BARE_PLACEHOLDER.fullmatch(bare) else None
+
+
+def restore_placeholders(text: str, fakes: Mapping[str, str]) -> str:
+    """Replace issued tags in one pass, with or without their brackets."""
+
+    def bare(match: re.Match[str]) -> str:
+        # A prefix glued to the tag (TO_PERSON_PVT_1) stays in front of the value.
+        tag = match.group(0)
+        start = 0
+        while True:
+            original = fakes.get(f"<{tag[start:]}>")
+            if original is not None:
+                return tag[:start] + original
+            start = tag.find("_", start) + 1
+            if not start:
+                return tag
+
+    def any_form(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        if not tag.startswith("<"):
+            return bare(match)
+        original = fakes.get(tag)
+        return original if original is not None else BARE_PLACEHOLDER.sub(bare, tag)
+
+    return _PLACEHOLDER.sub(any_form, text)
 
 
 @dataclass
@@ -73,6 +115,11 @@ class PIIMapping:
         hold a container twice or reference itself: each is walked once."""
         if isinstance(value, str):
             self._reserved.update(m.group(0) for m in PLACEHOLDER_LITERAL.finditer(value))
+            self._reserved.update(
+                f"<{m.group(0)}>"
+                for m in BARE_PLACEHOLDER.finditer(value)
+                if f"{_SHORT_MARK}_" in m.group(0)
+            )
             return
         if not isinstance(value, (dict, list, tuple)):
             return
@@ -93,9 +140,10 @@ class PIIMapping:
 
     def numbered_placeholder(self, entity_type: str, original: str | None = None) -> str:
         idx = self.next_index(entity_type)
-        while self.is_taken(f"<{entity_type}_{idx}>"):
+        name = entity_type.removesuffix(_SHORT_MARK) + _SHORT_MARK
+        while self.is_taken(f"<{name}_{idx}>"):
             idx += 1
-        return f"<{entity_type}_{idx}>"
+        return f"<{name}_{idx}>"
 
     def next_index(self, entity_type: str) -> int:
         return self._type_counters.get(entity_type, 0) + 1

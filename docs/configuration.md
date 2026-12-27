@@ -151,7 +151,7 @@ command line.
 ```yaml
 pii:
   anonymization:
-    method: "placeholder"        # <PERSON_1>, <EMAIL_ADDRESS_1> (recommended)
+    method: "placeholder"        # <PERSON_PVT_1>, <EMAIL_ADDRESS_PVT_1> (recommended)
     # method: "fake_replacement" # Realistic fakes via Faker (Jean → Michel)
     # method: "redact"           # [PERSON], [EMAIL_ADDRESS] (irreversible)
     # method: "mask"             # ******** (irreversible)
@@ -160,6 +160,12 @@ pii:
 `redact` and `mask` are lossy on purpose: the original never enters the reversible
 map, so nothing is restored in responses for those types (and two values that mask
 to the same string can never cross-restore).
+
+A model sometimes drops the angle brackets, most often in tool arguments. A
+placeholder issued for the request is restored without them too: a short one by
+its `PVT` mark (`PERSON_PVT_1`), a `session_restore` one by its long number. An
+ordinary `PERSON_1` in code is never touched. This covers type names made of
+`A-Z`, `0-9` and `_`; other custom names are restored only with the brackets.
 
 Placeholder-shaped text already in the request (a `<PERSON_1>` in a test fixture,
 a template, a tool definition or the agent's system prompt) is never issued as a
@@ -171,7 +177,7 @@ message), it is sent as a fresh placeholder of its own and restored to itself.
 ### Helping an agent preserve placeholders
 
 Restoration matches the actual placeholder, not the model's interpretation of it.
-If the model invents a plausible email instead of copying `<EMAIL_ADDRESS_1>`,
+If the model invents a plausible email instead of copying `<EMAIL_ADDRESS_PVT_1>`,
 there is no matching value to restore. A cooperative agent can use these
 instructions in its system/developer prompt (also available as a
 [copyable English file](placeholder-instructions.txt)):
@@ -555,7 +561,7 @@ is then the named group alone, and the surrounding text is left untouched.
 ```yaml
 pii:
   custom_patterns:
-    # "api_key=SECRETVALUE" becomes "api_key=<SECRET_1>", not "<SECRET_1>"
+    # "api_key=SECRETVALUE" becomes "api_key=<SECRET_PVT_1>", not "<SECRET_PVT_1>"
     - pattern: "api_key=(?P<value>[A-Za-z0-9_\\-]{16,})"
       entity_type: "SECRET"
 ```

@@ -21,10 +21,10 @@ ADMIN_EMAIL=marie@example.com
 # the provider receives:
 OPENAI_API_KEY=[SECRET]
 DB_PASSWORD=[SECRET]
-ADMIN_EMAIL=<EMAIL_ADDRESS_1>
+ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 ```
 
-That is real engine output with the shipped config, not a mock-up. In the reply, `<EMAIL_ADDRESS_1>` becomes the real address again, streaming included. `[SECRET]` does not come back: the shipped configs redact secrets and mask card numbers for good, a [per-type setting](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Detection runs locally and is best-effort, not a guarantee: the [threat model](https://github.com/crp4222/PrivAiTe#threat-model) says what it does not cover.
+That is real engine output with the shipped config, not a mock-up. In the reply, `<EMAIL_ADDRESS_PVT_1>` becomes the real address again, streaming included. `[SECRET]` does not come back: the shipped configs redact secrets and mask card numbers for good, a [per-type setting](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Detection runs locally and is best-effort, not a guarantee: the [threat model](https://github.com/crp4222/PrivAiTe#threat-model) says what it does not cover.
 
 Since 0.8.0, PrivAiTe also ships its own detection model, [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm), behind two opt-in presets: `ultrafast` runs it on the Apple Neural Engine at a median 17 ms per document, and `minilm` runs it on CPU anywhere. On the public corpora the model never trained on, both mask more direct identifiers than the default ([benchmark](https://github.com/crp4222/PrivAiTe#benchmark): 82.9% and 82.7% against 72.7%). The default does not change unless you pick one.
 
@@ -136,7 +136,7 @@ PrivAiTe does **local pseudonymization**, not anonymization: by default the real
 
 - **Missed detections.** Detection is statistical; a value it does not recognize reaches the provider (see the [benchmark](https://github.com/crp4222/PrivAiTe#benchmark)).
 - **Unrecognized secret formats:** unknown field names, encoded or split values, bare values without their field context.
-- **Re-identification.** The surrounding text can stay identifying ("the CEO of `<ORG_1>` who resigned in March"), and the provider can correlate requests within a session.
+- **Re-identification.** The surrounding text can stay identifying ("the CEO of `<ORG_PVT_1>` who resigned in March"), and the provider can correlate requests within a session.
 - **A compromised local machine.** The mapping and the raw text live in local memory.
 - **A model inventing a value** instead of copying a placeholder: nothing can be restored then.
 - **The agent itself, in gateway mode.** The CLI keeps the real values locally, and its own prompt is relayed unscanned.
@@ -476,7 +476,7 @@ What changes in practice:
   Presidio's name cues also produce. Unmasking `ORGANIZATION` removes the class
   names but leaves some persons in clear (the model sometimes calls a person an
   organization), so it stays masked by default.
-- **Names.** A full name is often masked word by word (`<PERSON_2> <PERSON_1>`).
+- **Names.** A full name is often masked word by word (`<PERSON_PVT_2> <PERSON_PVT_1>`).
   Short lower-case requests that name someone with no context ("call maria")
   are its weak spot; GLiNER PII finds 1 to 5 more of those names in 100.
 - **`ultrafast` without spaCy.** Presidio runs on blank spaCy pipelines: its
@@ -871,7 +871,7 @@ command line.
 ```yaml
 pii:
   anonymization:
-    method: "placeholder"        # <PERSON_1>, <EMAIL_ADDRESS_1> (recommended)
+    method: "placeholder"        # <PERSON_PVT_1>, <EMAIL_ADDRESS_PVT_1> (recommended)
     # method: "fake_replacement" # Realistic fakes via Faker (Jean → Michel)
     # method: "redact"           # [PERSON], [EMAIL_ADDRESS] (irreversible)
     # method: "mask"             # ******** (irreversible)
@@ -880,6 +880,12 @@ pii:
 `redact` and `mask` are lossy on purpose: the original never enters the reversible
 map, so nothing is restored in responses for those types (and two values that mask
 to the same string can never cross-restore).
+
+A model sometimes drops the angle brackets, most often in tool arguments. A
+placeholder issued for the request is restored without them too: a short one by
+its `PVT` mark (`PERSON_PVT_1`), a `session_restore` one by its long number. An
+ordinary `PERSON_1` in code is never touched. This covers type names made of
+`A-Z`, `0-9` and `_`; other custom names are restored only with the brackets.
 
 Placeholder-shaped text already in the request (a `<PERSON_1>` in a test fixture,
 a template, a tool definition or the agent's system prompt) is never issued as a
@@ -891,7 +897,7 @@ message), it is sent as a fresh placeholder of its own and restored to itself.
 ### Helping an agent preserve placeholders
 
 Restoration matches the actual placeholder, not the model's interpretation of it.
-If the model invents a plausible email instead of copying `<EMAIL_ADDRESS_1>`,
+If the model invents a plausible email instead of copying `<EMAIL_ADDRESS_PVT_1>`,
 there is no matching value to restore. A cooperative agent can use these
 instructions in its system/developer prompt (also available as a
 [copyable English file](placeholder-instructions.txt)):
@@ -1275,7 +1281,7 @@ is then the named group alone, and the surrounding text is left untouched.
 ```yaml
 pii:
   custom_patterns:
-    # "api_key=SECRETVALUE" becomes "api_key=<SECRET_1>", not "<SECRET_1>"
+    # "api_key=SECRETVALUE" becomes "api_key=<SECRET_PVT_1>", not "<SECRET_PVT_1>"
     - pattern: "api_key=(?P<value>[A-Za-z0-9_\\-]{16,})"
       entity_type: "SECRET"
 ```
@@ -1946,7 +1952,7 @@ pii:
 ```
 
 The response comes back without the real values restored, so what you read is
-literally what left for the provider (`<PERSON_1>`, `<EMAIL_ADDRESS_1>`, ...).
+literally what left for the provider (`<PERSON_PVT_1>`, `<EMAIL_ADDRESS_PVT_1>`, ...).
 Diff it against your input: every placeholder is a catch, every real value still
 visible is a miss. Works for tool-call arguments and streaming too.
 
@@ -1972,13 +1978,13 @@ curl -s localhost:8400/v1/pii/inspect -H 'Content-Type: application/json' \
   "language": "en",
   "entities": [
     {"type": "PERSON", "text": "Marie Dupont", "start": 8, "end": 20,
-     "score": 0.99, "source": "onnx", "replacement": "<PERSON_1>"},
+     "score": 0.99, "source": "onnx", "replacement": "<PERSON_PVT_1>"},
     {"type": "EMAIL_ADDRESS", "text": "marie@acme.com", "start": 24, "end": 38,
-     "score": 1.0, "source": "presidio", "replacement": "<EMAIL_ADDRESS_1>"}
+     "score": 1.0, "source": "presidio", "replacement": "<EMAIL_ADDRESS_PVT_1>"}
   ],
   "allowed": [],
   "not_allowed": [],
-  "anonymized": "Contact <PERSON_1> at <EMAIL_ADDRESS_1>",
+  "anonymized": "Contact <PERSON_PVT_1> at <EMAIL_ADDRESS_PVT_1>",
   "would_block": []
 }
 ```
@@ -2023,13 +2029,13 @@ labels. Requests from different users share the cache, so timing can reveal
 whether a candidate window was recently processed. Leave it disabled if these
 risks matter. Per-request mapping and policy enforcement are unchanged.
 
-**What it protects against:** the LLM provider storing, training on, or logging your raw PII. The provider receives placeholders (`<PERSON_1>`, …) for everything the detector catches, across message content, tool-call arguments, and multimodal text.
+**What it protects against:** the LLM provider storing, training on, or logging your raw PII. The provider receives placeholders (`<PERSON_PVT_1>`, …) for everything the detector catches, across message content, tool-call arguments, and multimodal text.
 
 **What it does NOT protect against:**
 
 - **PII the detector misses.** Detection is statistical and never 100% (see the [benchmark](https://github.com/crp4222/PrivAiTe#benchmark)). A name it doesn't recognize reaches the provider. Treat the output as best-effort, not a guarantee.
 - **Unrecognized secret formats.** Context changed the model's predictions in the historical log benchmark. 0.5.0 adds rules for common credential assignments, URI passwords and bearer headers, including that fixture's field names. Unknown names, encoded or split values, and bare values without their field context can still survive; since 0.7.1 a bare copy is covered when the same request showed the value in a recognized field first. This affects every surface that uses the engine. Supported formats and remaining boundary limits are in [detection](detection.md).
-- **Re-identification from context.** Even with names replaced, the surrounding text can stay identifying ("the CEO of `<ORG_1>` who resigned in March").
+- **Re-identification from context.** Even with names replaced, the surrounding text can stay identifying ("the CEO of `<ORG_PVT_1>` who resigned in March").
 - **A compromised local machine.** The mapping and raw text live in local memory; this is not a defense against a local attacker.
 - **The provider correlating** requests within a session.
 - **A model inventing replacement values.** Restoration requires the model to

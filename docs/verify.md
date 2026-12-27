@@ -60,7 +60,7 @@ pii:
 ```
 
 The response comes back without the real values restored, so what you read is
-literally what left for the provider (`<PERSON_1>`, `<EMAIL_ADDRESS_1>`, ...).
+literally what left for the provider (`<PERSON_PVT_1>`, `<EMAIL_ADDRESS_PVT_1>`, ...).
 Diff it against your input: every placeholder is a catch, every real value still
 visible is a miss. Works for tool-call arguments and streaming too.
 
@@ -86,13 +86,13 @@ curl -s localhost:8400/v1/pii/inspect -H 'Content-Type: application/json' \
   "language": "en",
   "entities": [
     {"type": "PERSON", "text": "Marie Dupont", "start": 8, "end": 20,
-     "score": 0.99, "source": "onnx", "replacement": "<PERSON_1>"},
+     "score": 0.99, "source": "onnx", "replacement": "<PERSON_PVT_1>"},
     {"type": "EMAIL_ADDRESS", "text": "marie@acme.com", "start": 24, "end": 38,
-     "score": 1.0, "source": "presidio", "replacement": "<EMAIL_ADDRESS_1>"}
+     "score": 1.0, "source": "presidio", "replacement": "<EMAIL_ADDRESS_PVT_1>"}
   ],
   "allowed": [],
   "not_allowed": [],
-  "anonymized": "Contact <PERSON_1> at <EMAIL_ADDRESS_1>",
+  "anonymized": "Contact <PERSON_PVT_1> at <EMAIL_ADDRESS_PVT_1>",
   "would_block": []
 }
 ```

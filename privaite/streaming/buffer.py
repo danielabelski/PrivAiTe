@@ -3,7 +3,14 @@ from __future__ import annotations
 import bisect
 import json
 
-from privaite.pii.mapping import PLACEHOLDER_LITERAL, PIIMapping, is_placeholder
+from privaite.pii.mapping import (
+    BARE_PLACEHOLDER,
+    PLACEHOLDER_LITERAL,
+    PIIMapping,
+    bare_placeholder,
+    is_placeholder,
+    restore_placeholders,
+)
 
 
 def json_escape(value: str) -> str:
@@ -48,6 +55,9 @@ class StreamingDeAnonymizer:
         for fake, original in mapping.get_all_fakes().items():
             if is_placeholder(fake):
                 self._shaped[fake] = original
+                bare = bare_placeholder(fake)
+                if bare is not None:
+                    self._shaped[bare] = original
             else:
                 self._insert_trie(fake, original)
             if len(fake) > self._max_fake_length:
@@ -77,6 +87,10 @@ class StreamingDeAnonymizer:
 
         match = PLACEHOLDER_LITERAL.match(text)
         if match and match.end() > last_match_len and match.group(0) in self._shaped:
+            return self._shaped[match.group(0)], match.end()
+        match = BARE_PLACEHOLDER.match(text)
+        # At the end of the buffer the next fragment may still extend the number.
+        if match and last_match_len < match.end() < len(text) and match.group(0) in self._shaped:
             return self._shaped[match.group(0)], match.end()
         return last_match_value, last_match_len
 
@@ -114,4 +128,4 @@ class StreamingDeAnonymizer:
     def flush(self) -> str:
         remaining = self.buffer
         self.buffer = ""
-        return remaining
+        return restore_placeholders(remaining, self._shaped)

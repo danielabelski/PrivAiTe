@@ -162,7 +162,7 @@ async def test_count_cache_handles_scrubbed_content_and_drops_old_response_heade
     ) as client:
         first = await client.post(PATH, json=body, headers=HEADERS)
         assert first.headers["request-id"] == "old-request"
-        assert upstream.sent_json()["messages"][0]["content"] == "mail <EMAIL_ADDRESS_1>"
+        assert upstream.sent_json()["messages"][0]["content"] == "mail <EMAIL_ADDRESS_PVT_1>"
         upstream.set_json({"input_tokens": 99})
         second = await client.post(PATH, json=body, headers=HEADERS)
         assert second.json() == {"input_tokens": 17}

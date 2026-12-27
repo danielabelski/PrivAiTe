@@ -167,7 +167,7 @@ async def test_provider_receives_anonymized_and_response_restored():
     sent = router.received_messages[-1]["content"]
     assert "Marie Dupont" not in sent
     assert "marie@acme.com" not in sent
-    assert "<PERSON_1>" in sent
+    assert "<PERSON_PVT_1>" in sent
 
     # The client gets the real values back.
     content = resp.json()["choices"][0]["message"]["content"]
@@ -310,8 +310,8 @@ async def test_refusal_and_audio_transcript_restored_in_response():
     # must come back with the real value, like content and reasoning do.
     app, router = _make_app()
     router.response_message_extra = {
-        "refusal": "I cannot email <PERSON_1>",
-        "audio": {"id": "a1", "transcript": "sorry <PERSON_1>", "data": "abc"},
+        "refusal": "I cannot email <PERSON_PVT_1>",
+        "audio": {"id": "a1", "transcript": "sorry <PERSON_PVT_1>", "data": "abc"},
     }
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.post(
@@ -352,7 +352,7 @@ async def test_prediction_content_string_scrubbed_before_forward():
     sent = router.received_kwargs["prediction"]["content"]
     assert "Marie Dupont" not in sent
     assert "marie@acme.com" not in sent
-    assert "<PERSON_1>" in sent
+    assert "<PERSON_PVT_1>" in sent
     assert router.received_kwargs["prediction"]["type"] == "content"
     assert router.received_kwargs["temperature"] == 0.2  # other kwargs still pass
 
@@ -439,7 +439,7 @@ async def test_block_entities_lets_non_blocked_pii_through_masked():
     assert resp.status_code == 200
     sent = router.received_messages[-1]["content"]
     assert "Marie Dupont" not in sent
-    assert "<PERSON_1>" in sent
+    assert "<PERSON_PVT_1>" in sent
 
 
 @pytest.mark.asyncio
@@ -478,7 +478,7 @@ async def test_aux_fields_share_the_message_mapping():
     app, router = _make_app(
         terms={"marie@acme.com": "EMAIL_ADDRESS", "bob@acme.com": "EMAIL_ADDRESS"}
     )
-    router.response_message_extra = {"content": "replied to <EMAIL_ADDRESS_2>"}
+    router.response_message_extra = {"content": "replied to <EMAIL_ADDRESS_PVT_2>"}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.post(
             "/v1/chat/completions",
@@ -501,9 +501,9 @@ async def test_aux_fields_share_the_message_mapping():
     sent_location = router.received_kwargs["web_search_options"]["user_location"]
     # the first original keeps its placeholder, the second continues the same
     # counter instead of restarting at _1 in its own map
-    assert sent_message == "mail <EMAIL_ADDRESS_1>"
-    assert sent_prediction == "cc <EMAIL_ADDRESS_2> and <EMAIL_ADDRESS_1>"
-    assert sent_location["approximate"]["city"] == "office of <EMAIL_ADDRESS_2>"
+    assert sent_message == "mail <EMAIL_ADDRESS_PVT_1>"
+    assert sent_prediction == "cc <EMAIL_ADDRESS_PVT_2> and <EMAIL_ADDRESS_PVT_1>"
+    assert sent_location["approximate"]["city"] == "office of <EMAIL_ADDRESS_PVT_2>"
     # an original first seen in an auxiliary field is restorable from that map
     assert resp.json()["choices"][0]["message"]["content"] == "replied to bob@acme.com"
 
@@ -514,7 +514,7 @@ async def test_legacy_function_call_arguments_restored_in_response():
     # tool_calls are, on its parsed arguments.
     app, router = _make_app()
     router.response_message_extra = {
-        "function_call": {"name": "send", "arguments": '{"to": "<EMAIL_ADDRESS_1>"}'}
+        "function_call": {"name": "send", "arguments": '{"to": "<EMAIL_ADDRESS_PVT_1>"}'}
     }
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.post(
@@ -560,7 +560,7 @@ async def test_streaming_restores_placeholder_split_across_chunks():
     app, router = _make_app()
     router.stream_deltas = [
         {"role": "assistant", "content": "Hello <PER"},
-        {"content": "SON_1>, bye"},
+        {"content": "SON_PVT_1>, bye"},
         {},
     ]
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -602,7 +602,7 @@ async def test_streaming_tool_arguments_come_back_as_valid_json():
             ]
         },
         {"tool_calls": [{"index": 0, "function": {"arguments": '": "<LOCA'}}]},
-        {"tool_calls": [{"index": 0, "function": {"arguments": 'TION_1>"}'}}]},
+        {"tool_calls": [{"index": 0, "function": {"arguments": 'TION_PVT_1>"}'}}]},
         {},
     ]
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -629,22 +629,24 @@ async def test_streaming_tool_arguments_come_back_as_valid_json():
 
 @pytest.mark.asyncio
 async def test_placeholder_literal_in_tools_is_never_issued():
-    # `tools` is relayed verbatim; a "<PERSON_1>" in it must not also become
+    # `tools` is relayed verbatim; a "<PERSON_PVT_1>" in it must not also become
     # Marie's placeholder, or the restore writes her name into the reply.
     app, router = _make_app()
-    tools = [{"type": "function", "function": {"name": "t", "description": "Uses <PERSON_1>"}}]
+    tools = [{"type": "function", "function": {"name": "t", "description": "Uses <PERSON_PVT_1>"}}]
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await client.post(
             "/v1/chat/completions",
             json={
                 "model": "m",
-                "messages": [{"role": "user", "content": "Contact Marie Dupont, not <PERSON_1>"}],
+                "messages": [
+                    {"role": "user", "content": "Contact Marie Dupont, not <PERSON_PVT_1>"}
+                ],
                 "tools": tools,
             },
         )
 
     assert resp.status_code == 200
-    assert router.received_messages[-1]["content"] == "Contact <PERSON_2>, not <PERSON_1>"
+    assert router.received_messages[-1]["content"] == "Contact <PERSON_PVT_2>, not <PERSON_PVT_1>"
     assert router.received_kwargs["tools"] == tools
     content = resp.json()["choices"][0]["message"]["content"]
-    assert content == "Echo: Contact Marie Dupont, not <PERSON_1>"
+    assert content == "Echo: Contact Marie Dupont, not <PERSON_PVT_1>"

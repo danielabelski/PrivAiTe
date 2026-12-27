@@ -220,7 +220,7 @@ async def test_openai_parameters_still_reach_the_provider(capture):
     assert resp.status_code == 200
     wire = json.loads(capture.bodies[-1])
     assert (wire["temperature"], wire["seed"]) == (0.25, 7)
-    assert wire["messages"][0]["content"] == "mail <EMAIL_ADDRESS_1>"
+    assert wire["messages"][0]["content"] == "mail <EMAIL_ADDRESS_PVT_1>"
 
 
 @pytest.mark.asyncio
