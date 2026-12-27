@@ -34,7 +34,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # and Codex fetches its upstream catalog from the same path with its own
         # provider token. In gateway mode the route decides, from this flag:
         # a caller holding a valid PrivAiTe key gets PrivAiTe's list, and
-        # anyone else is relayed to the Responses upstream, which authenticates
+        # anyone else is relayed to their own upstream, which authenticates
         # them. A valid PrivAiTe key is therefore never sent upstream.
         if config.gateway.enabled and request.url.path == GATEWAY_MODELS_PATH:
             request.state.privaite_client = _holds_privaite_key(request)

@@ -111,7 +111,8 @@ detections (the name and its capitalised words of 4+ letters), off by default
 for the same false-positive reason.
 
 NOT scanned (documented limitation, keep it documented if you change it):
-`messages[].name`, top-level `user`/`metadata`, `tools`/`functions` definitions,
+`messages[].name`, top-level `user`/`metadata`, the `model` name (free text only
+with a `model_name: "*"` provider), `tools`/`functions` definitions,
 JSON object keys, and tokenized (integer-array) inputs.
 
 Forwarded at all: only the OpenAI parameters of each endpoint
@@ -178,9 +179,11 @@ gate) is NOT automatically true here. Check both.
   `docs/gateway.md`; do not "fix" it silently in either direction.
   `GET /v1/models` is shared with the core proxy: in gateway mode the middleware
   only flags whether the caller holds a valid PrivAiTe key, and the route serves
-  PrivAiTe's list to that caller and relays everyone else to the Responses
-  upstream (Codex needs its upstream catalog). A valid PrivAiTe key never
-  leaves; with auth disabled the route always relays.
+  PrivAiTe's list to that caller (with a `"*"` provider, that upstream's list) and
+  relays everyone else to their own upstream: Anthropic when the request has an
+  `anthropic-version` header, Responses otherwise (Codex needs its upstream
+  catalog). A valid PrivAiTe key never leaves; with auth disabled the route always
+  relays.
 
 ## Streaming handler (`privaite/streaming/handler.py`)
 

@@ -14,7 +14,7 @@ OpenAI-compatible:
 | `POST /v1/completions` | Text completions |
 | `POST /v1/embeddings` | Embeddings (anonymized, no de-anonymization) |
 | `POST /v1/pii/inspect` | Dry-run detection preview (off by default, see [verify.md](verify.md)) |
-| `GET /v1/models` | List configured models (in gateway mode, only for a caller holding a PrivAiTe key; anyone else is relayed to the Responses upstream, see [gateway](gateway.md)) |
+| `GET /v1/models` | List configured models, or the upstream's own list with a [`"*"` provider](configuration.md#any-model-of-an-upstream-router) (in gateway mode, only for a caller holding a PrivAiTe key; anyone else is relayed to their own Anthropic or Responses upstream, see [gateway](gateway.md)) |
 | `GET /health` | Liveness: the process answers (static, reads no state) |
 | `GET /ready` | Readiness: `200` when the proxy can serve, `503` when it cannot |
 | `GET /stats` | PII detection stats per session |
@@ -36,7 +36,7 @@ Scanned before anything is forwarded to the provider:
 - `/v1/completions` `prompt` and `/v1/embeddings` `input`, as a string or a list of strings.
 - Auxiliary request fields that carry user text: chat `prediction.content` (predicted outputs, string or text-part list) and `web_search_options.user_location`, plus the `/v1/completions` `suffix`. These are request inputs, scrubbed on the way in only.
 
-NOT scanned (know your surface): `messages[].name`, top-level fields like `user` and `metadata`, and `tools`/`functions` definitions are forwarded as-is; JSON object keys inside tool arguments are never rewritten (masking parameter names would break the tool schema); tokenized (integer-array) inputs are forwarded as-is too, since there is no text in them to inspect (`pii.strict: true` rejects them instead, see below). Keep PII out of those fields, or strip them upstream.
+NOT scanned (know your surface): `messages[].name`, top-level fields like `user` and `metadata`, the `model` name (free text only with a `"*"` provider), and `tools`/`functions` definitions are forwarded as-is; JSON object keys inside tool arguments are never rewritten (masking parameter names would break the tool schema); tokenized (integer-array) inputs are forwarded as-is too, since there is no text in them to inspect (`pii.strict: true` rejects them instead, see below). Keep PII out of those fields, or strip them upstream.
 
 Forwarded at all (since 0.7.3): the OpenAI parameters of each endpoint. Any other field is refused with a 400 `unsupported_parameter` before anything is scanned or sent, `api_base` and `extra_body` included (a field sent as `null` is dropped instead). An operator allows a provider-specific field with [`forward_params`](configuration.md#request-parameters).
 

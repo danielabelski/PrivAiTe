@@ -54,8 +54,10 @@ enabling gateway mode anywhere but localhost.
 `GET /v1/models` is the one shared path. The core proxy lists its own model
 aliases there, and Codex refreshes its catalog from the same path with its own
 provider token. In gateway mode a caller holding a valid PrivAiTe key gets
-PrivAiTe's list; any other caller is relayed to the `openai_responses` upstream
-with its own credentials, which the upstream then accepts or rejects, so a valid
+PrivAiTe's list (with a [`"*"` provider](configuration.md#any-model-of-an-upstream-router),
+that provider's own list); any other caller is relayed
+with its own credentials to its upstream (`anthropic` when the request has an
+`anthropic-version` header, `openai_responses` otherwise), which the upstream then accepts or rejects, so a valid
 PrivAiTe key is never sent to the provider. With `auth.enabled: false` no caller
 can prove it holds a key, so in gateway mode the route always relays: keep auth
 on, the default, if a client of the core proxy relies on that list.

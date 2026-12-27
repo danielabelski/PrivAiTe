@@ -70,6 +70,33 @@ providers:
 A `${VAR}` whose environment variable is unset fails startup on purpose, so a
 missing key is caught at boot rather than at the first request.
 
+### Any model of an upstream router
+
+With an OpenAI-compatible upstream (9Router, a LiteLLM proxy, vLLM, a provider),
+PrivAiTe needs no model list. A single `"*"` entry forwards every model name to
+it unchanged, and the upstream decides whether the model exists:
+
+```yaml
+providers:
+  - model_name: "*"
+    litellm_params:
+      model: "openai/*"
+      api_base: "http://127.0.0.1:20128/v1"
+      api_key: "${ROUTER_API_KEY}"
+      max_retries: 0
+```
+
+`max_retries: 0` returns the router's error at once. Without it a router that
+answers an unknown model with a 503 and a long `Retry-After` (9Router does) keeps
+the client waiting through LiteLLM's retries.
+
+`GET /v1/models` returns the upstream's own list, so a model added there is listed
+and usable without a PrivAiTe restart. Startup refuses a `"*"` entry next to any
+other provider, with a model other than `openai/*`, or without an `api_base`: the
+client never chooses the provider or the server. The model name itself reaches
+the upstream unscanned. LiteLLM reads a leading `responses/` as "use the Responses
+API" and strips it.
+
 ### Request parameters
 
 Since 0.7.3, the OpenAI-compatible endpoints forward the OpenAI parameters of each endpoint

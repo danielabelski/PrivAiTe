@@ -27,12 +27,16 @@ class ProviderRouter:
         return list(self._model_map.keys())
 
     def has_model(self, alias: str) -> bool:
-        return alias in self._model_map
+        return alias in self._model_map or "*" in self._model_map
 
     def resolve_model(self, alias: str) -> dict[str, Any]:
-        if alias not in self._model_map:
-            raise KeyError(f"Model alias '{alias}' not configured")
-        return dict(self._model_map[alias])
+        if alias in self._model_map:
+            return dict(self._model_map[alias])
+        if "*" in self._model_map:
+            params = dict(self._model_map["*"])
+            params["model"] = params["model"].replace("*", alias)
+            return params
+        raise KeyError(f"Model alias '{alias}' not configured")
 
     async def completion(self, model_alias: str, messages: list[dict], **kwargs: Any) -> Any:
         params = self.resolve_model(model_alias)

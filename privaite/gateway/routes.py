@@ -254,8 +254,10 @@ async def _gateway_call(
 
 
 async def relay_models(request: Request) -> Response:
-    """Answer GET /v1/models from the Responses upstream, with the caller's own
-    credentials, exactly as the POST routes relay them.
+    """Answer GET /v1/models from the caller's upstream, with the caller's own
+    credentials, exactly as the POST routes relay them. The Anthropic API requires
+    an `anthropic-version` header, so a request carrying one goes to the Anthropic
+    upstream and every other one to the Responses upstream.
 
     Codex refreshes its model catalog here before and during a session. PrivAiTe's
     own list is the core proxy's provider aliases, empty in a gateway-only
@@ -264,8 +266,9 @@ async def relay_models(request: Request) -> Response:
     route carries no user text: nothing to scrub on the way out, nothing to
     restore on the way back, so it is a pure passthrough.
     """
-    config = get_config(request)
-    upstream = config.gateway.openai_responses
+    gateway = get_config(request).gateway
+    anthropic = "anthropic-version" in request.headers
+    upstream = gateway.anthropic if anthropic else gateway.openai_responses
     url = upstream.base_url.rstrip("/") + "/models"
     headers = forward_request_headers(request.headers, upstream.forward_headers)
     upstream_resp = await send_upstream(

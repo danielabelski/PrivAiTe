@@ -338,6 +338,26 @@ async def test_models_with_a_privaite_key_lists_privaite_models_and_never_goes_u
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("headers", "base"),
+    [
+        ({"x-api-key": "anthropic-token", "anthropic-version": "2023-06-01"}, "anthropic"),
+        ({"authorization": "Bearer openai-token"}, "openai_responses"),
+    ],
+)
+async def test_models_goes_to_the_upstream_of_the_callers_protocol(monkeypatch, headers, base):
+    app, upstream = _models_app(monkeypatch, keys="privaite-key")
+    async with _client(app) as client:
+        resp = await client.get("/v1/models", headers=headers)
+
+    assert resp.json() == _CODEX_CATALOG
+    base_url = getattr(app.state.config.gateway, base).base_url
+    assert str(upstream.request.url) == f"{base_url}/models"
+    for name, value in headers.items():
+        assert upstream.request.headers[name] == value
+
+
+@pytest.mark.asyncio
 async def test_models_relays_when_no_privaite_key_is_configured(monkeypatch):
     """A gateway-only deployment often sets no PRIVAITE_API_KEYS at all. The core
     routes then fail closed, but Codex's catalog refresh must still work, as its
@@ -528,6 +548,40 @@ async def test_local_models_without_gateway_skips_differing_upstreams(monkeypatc
     resp = await _get_models(app, "local-test-key")
     assert [entry["id"] for entry in resp.json()["data"]] == ["one", "two"]
     assert upstream.request is None
+
+
+def _catch_all_app(monkeypatch, gateway):
+    params = {
+        "model": "openai/*",
+        "api_base": "https://router.example/v1/",
+        "api_key": "router-test-key",
+    }
+    app, upstream = _metadata_app(monkeypatch, [("*", params)])
+    app.state.config.gateway.enabled = gateway
+    return app, upstream
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("gateway", [True, False])
+async def test_a_catch_all_answers_with_the_upstream_catalog_as_it_is(monkeypatch, gateway):
+    app, upstream = _catch_all_app(monkeypatch, gateway)
+    for ids in (["triage"], ["triage", "added-later"]):
+        catalog = {"object": "list", "data": [{"id": i, "owned_by": "combo"} for i in ids]}
+        upstream.set_json(catalog)
+        resp = await _get_models(app, "local-test-key")
+        assert (resp.status_code, resp.json()) == (200, catalog)
+    assert str(upstream.request.url) == "https://router.example/v1/models"
+    assert upstream.request.headers["authorization"] == "Bearer router-test-key"
+
+
+@pytest.mark.asyncio
+async def test_a_catch_all_reports_an_upstream_failure_instead_of_a_list(monkeypatch):
+    app, upstream = _catch_all_app(monkeypatch, False)
+    upstream.status = 500
+    upstream.set_json({"error": {"message": "router internals"}})
+    resp = await _get_models(app, "local-test-key")
+    assert resp.status_code == 502
+    assert "router internals" not in resp.text
 
 
 @pytest.mark.asyncio

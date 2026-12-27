@@ -10,8 +10,23 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from privaite.api.dependencies import get_config, get_provider_router
+from privaite.config.schema import LiteLLMParams
+from privaite.utils.errors import provider_error_response
 
 router = APIRouter(prefix="/v1")
+
+
+async def _upstream_models(params: LiteLLMParams) -> Response:
+    headers = {"authorization": f"Bearer {params.api_key}"} if params.api_key else {}
+    try:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=False, trust_env=False) as client:
+            upstream = await client.get(
+                (params.api_base or "").rstrip("/") + "/models", headers=headers
+            )
+            upstream.raise_for_status()
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        return provider_error_response(exc)
+    return Response(upstream.content, media_type=upstream.headers.get("content-type"))
 
 
 @router.get("/models", response_model=None)
@@ -24,6 +39,10 @@ async def list_models(request: Request) -> dict | Response:
         from privaite.gateway.routes import relay_models
 
         return await relay_models(request)
+
+    providers = get_config(request).providers
+    if providers and providers[0].model_name == "*":
+        return await _upstream_models(providers[0].litellm_params)
 
     # Resolved here rather than as a dependency: the relay branch above has no
     # use for the core router, which a gateway-only app may not even have.

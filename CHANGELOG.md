@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `model_name: "*"` with `model: "openai/*"` and an `api_base`: PrivAiTe keeps no
+  model list. Every model name goes to that upstream unchanged and `GET /v1/models`
+  returns the upstream's list, so a model added there no longer gets a 404.
 - `GET /v1/models` adds the upstream `context_length`, `max_completion_tokens` and
   boolean capabilities to same-name aliases, with or without gateway mode.
 - `IMEI` and `ICCID`: mobile device and SIM card numbers, by prefix, length and
@@ -36,6 +39,9 @@ All notable changes to this project are documented here. The format follows
   models on demand. Detection never downloads at runtime.
 
 ### Fixed
+- In gateway mode `GET /v1/models` from an Anthropic client (`anthropic-version`
+  header) goes to the Anthropic upstream. It used to go to the Responses upstream,
+  with the client's Anthropic credentials.
 - A placeholder the model returned without its angle brackets (`EMAIL_ADDRESS_936...`
   in a tool argument) is restored, streaming included. It used to reach the client
   as is.

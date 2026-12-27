@@ -121,7 +121,7 @@ def forwarded_params(
     """
     extra: set[str] = set()
     for provider in config.providers:
-        if provider.model_name == model:
+        if provider.model_name in (model, "*"):
             extra.update(provider.forward_params)
     kwargs: dict = {}
     unknown: list[str] = []
@@ -145,10 +145,12 @@ def forwarded_params(
 
 
 def validate_model(body: dict, provider_router: ProviderRouter) -> JSONResponse | None:
-    """400 when model is missing, 404 when unknown, None when valid."""
+    """400 when model is missing or not a string, 404 when unknown, None when valid."""
     model = body.get("model")
     if not model:
         return openai_error("model is required", "invalid_request_error", 400)
+    if not isinstance(model, str):
+        return openai_error("model must be a string", "invalid_request_error", 400)
     if not provider_router.has_model(model):
         return openai_error(f"Model '{model}' not found", "not_found_error", 404)
     return None

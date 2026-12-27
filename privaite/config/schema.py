@@ -134,6 +134,17 @@ class ProviderConfig(StrictModel):
     # (top_k for an Ollama model, say). They reach the provider unscanned.
     forward_params: ForwardParams = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def _catch_all_pins_the_upstream(self) -> ProviderConfig:
+        if self.model_name == "*" and (
+            self.litellm_params.model != "openai/*" or not self.litellm_params.api_base
+        ):
+            raise ValueError(
+                'model_name "*" forwards any model name the client sends, so it requires '
+                'litellm_params.model "openai/*" and an explicit api_base'
+            )
+        return self
+
 
 class PresidioDetectorConfig(StrictModel):
     enabled: bool = True
@@ -640,6 +651,15 @@ class PrivAiTeConfig(StrictModel):
     pii: PIIConfig = Field(default_factory=PIIConfig)
     gateway: GatewayConfig = Field(default_factory=GatewayConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
+
+    @model_validator(mode="after")
+    def _catch_all_stands_alone(self) -> PrivAiTeConfig:
+        if len(self.providers) > 1 and any(p.model_name == "*" for p in self.providers):
+            raise ValueError(
+                'model_name "*" leaves the model list to the upstream, so it must be '
+                "the only provider"
+            )
+        return self
 
     @model_validator(mode="after")
     def validate_adaptive_workers(self) -> PrivAiTeConfig:
