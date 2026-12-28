@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from privaite.config.schema import AnonymizationConfig
+from privaite.config.schema import AnonymizationConfig, EntityOverride
 from privaite.pii.entity import PIIEntity
 from privaite.pii.faker_providers import FakerReplacementGenerator
 from privaite.pii.mapping import PLACEHOLDER_LITERAL, PIIMapping
@@ -106,14 +106,20 @@ class Anonymizer:
             swaps.append((match.start(), match.end(), fake))
         return swaps
 
+    def _override(self, entity_type: str) -> EntityOverride | None:
+        override = self.config.entity_overrides.get(entity_type)
+        if override or entity_type != "CREDIT_CARD" or self.config.method in self._IRREVERSIBLE:
+            return override
+        return EntityOverride(method="mask")
+
     def _method_for(self, entity_type: str) -> str:
         # An entity override picks the method for its type; otherwise the global
         # config applies. One place decides, so reversibility and dispatch agree.
-        override = self.config.entity_overrides.get(entity_type)
+        override = self._override(entity_type)
         return override.method if override else self.config.method
 
     def _make_placeholder(self, entity_type: str, original: str, mapping: PIIMapping) -> str:
-        override = self.config.entity_overrides.get(entity_type)
+        override = self._override(entity_type)
         method = override.method if override else self.config.method
         masking_char = override.masking_char if override else "*"
 

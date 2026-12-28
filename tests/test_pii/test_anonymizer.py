@@ -102,6 +102,8 @@ def test_cards_are_masked_unless_the_operator_says_otherwise():
     assert method(entity_overrides={"SECRET": {"method": "redact"}}) == "mask"
     assert method(method="redact") == "redact"
     assert method(entity_overrides={"CREDIT_CARD": {"method": "placeholder"}}) == "placeholder"
+    # The session restore scope hashes the config: the default must not change it.
+    assert AnonymizationConfig().entity_overrides == {}
 
 
 def test_multiple_entities_different_types():

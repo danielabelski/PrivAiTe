@@ -24,7 +24,9 @@ them as invariants, not suggestions.
    mapping (`mapping.note()`, not `mapping.add()`). Two values that mask to the same
    string must never cross-restore. Only `placeholder` and `fake_replacement` are
    reversible. `CREDIT_CARD` is masked unless the operator sets it
-   (`AnonymizationConfig._mask_cards`), in every config and both integrations.
+   (`Anonymizer._override`), in every config and both integrations. Keep such a default out
+   of the config model: `SessionRestoreStore.scope` hashes it, and a change there gives
+   every open conversation new placeholders.
 5. **Never log or echo PII.** Errors name entity **types**, never values
    (`PIIBlockedError`, `UnsupportedContentError`). No logger call may emit message
    content or entity values. The default reversible map is per-request, in-memory
