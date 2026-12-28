@@ -1,4 +1,4 @@
-"""INN, SNILS and JMBG by rule. Every number here is invented."""
+"""National identity numbers by rule. Every number here is invented."""
 
 from __future__ import annotations
 
@@ -39,13 +39,35 @@ def _found(text: str) -> list[str]:
         ("snils: 123.456.789.01", "123.456.789.01"),
         ("JMBG: 1234567890123", "1234567890123"),
         ("ЈМБГ 1234567890123", "1234567890123"),
+        ("SSN 536221845", "536221845"),
+        ("İİİ SSN 536221845", "536221845"),
+        ("My SSN is 536 22 1845.", "536 22 1845"),
+        ('{"ssn": "536221845"}', "536221845"),
+        ("CURP HEGG560427MVZRRL05", "HEGG560427MVZRRL05"),
+        ("curp del titular: hegg560427mvzrrl04", "hegg560427mvzrrl04"),
+        ("DNI 12345678", "12345678"),
+        ("DNI: 12.345.678-A", "12.345.678-A"),
+        ('{"dni": "12345678a"}', "12345678a"),
+        ("NIE número X1234567A", "X1234567A"),
     ],
 )
 def test_number_next_to_its_acronym_needs_no_check_digit(text, value):
     assert _found(text) == [value]
 
 
-@pytest.mark.parametrize("value", [JMBG, SNILS])
+@pytest.mark.parametrize(
+    "value",
+    [
+        JMBG,
+        SNILS,
+        "536-22-1845",
+        "HEGG560427MVZRRL04",
+        "12345678Z",
+        "12.345.678-Z",
+        "X1234567L",
+        "X-1234567-L",
+    ],
+)
 def test_distinctive_number_needs_no_acronym(value):
     assert is_distinctive_id(value)
     assert _found(f"Rođen sam, {value}, hvala.") == [value]
@@ -67,6 +89,17 @@ def test_distinctive_number_needs_no_acronym(value):
         "Передай Инне, что заказ 1234567890 готов",
         "ИНН не указан\nЗаказ 1234567890",
         "ИНН 123456789",
+        "536221845",
+        "000-22-1845",
+        "536-00-1845",
+        "936-22-1845",
+        "1536-22-1845",
+        "HEGG560427MVZRRL05",
+        "12345678A",
+        "X1234567A",
+        "za 5 dni 20261228",
+        "build 12345678Zx",
+        "ssn_last4: 1845",
         "ИНН 12345678901234",
         f"id{JMBG}",
         f"3.{JMBG}",
@@ -112,8 +145,23 @@ async def test_later_copy_without_the_acronym_is_masked(disabled):
     assert engine.restore_document(masked, mapping) == document
 
 
-@pytest.mark.parametrize("text", ["ИНН " * 50_000, "1-" * 100_000, "СНИЛС 123 " * 20_000])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ИНН " * 50_000,
+        "1-" * 100_000,
+        "СНИЛС 123 " * 20_000,
+        "curp aa " * 25_000,
+        "DNI 1." * 30_000,
+    ],
+)
 def test_hostile_text_stays_fast(text):
     start = time.perf_counter()
     _found(text)
     assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize("text", ["SSN 536221845", "it is 536-22-1845"])
+def test_ssn_keeps_the_type_operators_already_configure(text):
+    (result,) = GovernmentIdRecognizer().analyze(text, [], None)
+    assert result.entity_type == "US_SSN"

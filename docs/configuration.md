@@ -947,22 +947,26 @@ pii:
   detectors:
     dictionary:
       enabled: true
-      path: /app/config/names.tsv   # one "PERSON<tab>value" or "LOCATION<tab>value" per line
+      path: /app/config/names.tsv   # one "TYPE<tab>value" per line
       require_capital: true         # default
       person_min_words: 2           # default
 ```
 
 Matches every value of a UTF-8 TSV in one pass (Aho-Corasick), whatever the
-size of the file, case-insensitively and on word boundaries. A match must start
+size of the file, case-insensitively, on word boundaries and with or without the
+accents of Latin letters. `TYPE` is `PERSON`, `GIVEN_NAME`, `SURNAME` or `LOCATION`;
+the first three are all reported as `PERSON`. A match must start
 with a capital letter, so "вера" and "mark" stay while "Вера" and "Mark" can
 match. A PERSON is reported only as a run of at least `person_min_words`
 adjacent dictionary words ("Petar Jovic"), so a list of first names and
 surnames masks full names without masking a lone word that is also a name;
-an entry of several words counts all its words. Set `person_min_words: 1` for a
+an entry of several words counts all its words. A run that a `GIVEN_NAME` opens may
+also hold `SURNAME` words, one or two initials and the particles `de`, `del`,
+`de la`, `de los` and `de las`; a `SURNAME` anywhere else is ignored. Set `person_min_words: 1` for a
 list of people that must always be masked. The file is read at startup, which
 fails on a missing, empty or invalid file without echoing its content.
-`dictionaries/names.tsv` is a ready-made file of 68,119 first names and
-surnames (EU/EEA, UK, Russia, the Balkans, Serbian in both scripts and every case), rebuilt
+`dictionaries/names.tsv` is a ready-made file of 90,166 first names and
+surnames (EU/EEA, UK, US with its Hispanic surnames, Russia, the Balkans, Serbian in both scripts and every case), rebuilt
 by `scripts/dictionaries/build_names.py`; `scripts/dictionaries` also builds a
 file offline from a Wikidata dump and OSM extracts.
 

@@ -34,8 +34,8 @@ This is [danielabelski/PrivAiTe](https://github.com/danielabelski/PrivAiTe), a f
 
 - **More secret formats.** DigitalOcean, SendGrid, Slack app, Yandex Cloud (IAM, OAuth, API key), Tavily, Groq and NVIDIA keys, AWS temporary key ids, and `passphrase` fields, each recognized by its prefix and length.
 - **Russian names in every case form** (`pii.detectors.presidio.russian_names`), from the pymorphy3 dictionary: given names, surnames and patronymics the models miss in oblique cases.
-- **A dictionary detector** (`pii.detectors.dictionary`): names and places from a TSV file matched in one pass. A name counts only as two or more adjacent capitalised dictionary words, so a list of first names and surnames masks full names without masking ordinary words. A ready-made list of 68,119 first names and surnames from Europe, Russia and the Balkans, Serbian in both scripts and every case form, ships in [`dictionaries/`](https://github.com/danielabelski/PrivAiTe/tree/main/dictionaries).
-- **National numbers by rule**: Russian INN and SNILS and the Serbian JMBG are masked at their first mention, without a model.
+- **A dictionary detector** (`pii.detectors.dictionary`): names and places from a TSV file matched in one pass. A name counts only as two or more adjacent capitalised dictionary words, so a list of first names and surnames masks full names without masking ordinary words. A ready-made list of 90,166 first names and surnames from Europe, the US (with its Hispanic surnames), Russia and the Balkans, Serbian in both scripts and every case form, ships in [`dictionaries/`](https://github.com/danielabelski/PrivAiTe/tree/main/dictionaries).
+- **National numbers by rule**: Russian INN and SNILS, the Serbian JMBG, the US SSN, the Mexican CURP and the Spanish DNI and NIE are masked at their first mention, without a model.
 - **Name propagation** (`pii.propagate_names`): a name found once is masked wherever the rest of the request repeats it, and each of its words too.
 - **No control character blocks a request.** The MiniLM tokenizer dropped terminal control characters (colours, progress bars), and the coverage check then answered 500 to the whole request.
 
@@ -332,7 +332,7 @@ The current production profile (`foreground_profile: fast`, `pre_scan: false`,
 `external_learner: true`) directly invokes the structured credential and
 contextual name rules, configured dictionaries and custom patterns, plus
 selected structured recognizers for email, IP, IBAN, checksum-valid cards and
-international phones (and Russian ones that start with 8, when `ru` is configured). It skips NLP artifacts and context
+international phones, and local ones of the configured languages: Russian numbers that start with 8 (`ru`), US numbers written `415-867-5309` or `(415) 867-5309` (`en`), and any other US (`en`), Mexican, Spanish or US (`es`) number right after a word such as "phone", "call me", "teléfono" or "llámame". It skips NLP artifacts and context
 enhancement. Configured structured filters and thresholds still apply. One
 external MiniLM learner consumes encrypted jobs and enriches the shared
 signature database. Because signatures match exact tokens globally without
@@ -684,23 +684,26 @@ belong to a configured language (de, es, fr, it, nl, pt, ru). A plate found only
 by its words stays visible where the text repeats it without them. Switch the
 rule off with `disabled_recognizers: ["LicensePlateRecognizer"]`.
 
-## National identity numbers (INN, SNILS, JMBG)
+## National identity numbers
 
-A rule reports the Russian tax number (INN) and insurance number (SNILS), and the
-JMBG of Serbia and the other ex-Yugoslav states, as `GOV_ID` in the request path.
+A rule reports the Russian tax number (INN) and insurance number (SNILS), the JMBG
+of Serbia and the other ex-Yugoslav states, the US SSN, the Mexican CURP and the
+Spanish DNI and NIE as `GOV_ID` (`US_SSN` for the SSN):
 
-- **Next to the acronym** (`ИНН`, `СНИЛС`, `ЈМБГ`, `JMBG`, or a field such as
+- **Next to the acronym** (`ИНН`, `СНИЛС`, `JMBG`, `SSN`, `CURP`, `DNI`, `NIE`, or a field such as
   `inn:` or `snils=`) every number of the right length counts, even when its check
   digit is wrong. The 10-digit INN of a company is reported too.
 - **Without it** only a JMBG (a valid birth date and check digit, and not a
   millisecond timestamp within a year of now) and a SNILS
-  written `123-456-789 01` with a valid check are reported. A bare INN is not: one
+  written `123-456-789 01` with a valid check, an SSN
+  written `536-22-1845`, and a CURP, DNI or NIE with the right check character are
+  reported. A bare INN is not: one
   10-digit number in 11, Unix timestamps included, passes its check.
 
 Once found, a number is masked wherever the rest of the request repeats it exactly,
 such as `{"inn": "..."}` in the arguments of a tool call. A tool argument with no
-earlier mention is scanned without its field name, so only a JMBG or a punctuated
-SNILS is found there. A number spelled out in words is not found. In Adaptive mode it is offered to
+earlier mention is scanned without its field name, so only the numbers of the
+second kind are found there. A number spelled out in words is not found. In Adaptive mode it is offered to
 the learner, which stores it only if `minilm.label_mapping` keeps `GOV_ID`. Switch
 the rule off with `disabled_recognizers: ["GovernmentIdRecognizer"]`.
 
@@ -1688,22 +1691,26 @@ pii:
   detectors:
     dictionary:
       enabled: true
-      path: /app/config/names.tsv   # one "PERSON<tab>value" or "LOCATION<tab>value" per line
+      path: /app/config/names.tsv   # one "TYPE<tab>value" per line
       require_capital: true         # default
       person_min_words: 2           # default
 ```
 
 Matches every value of a UTF-8 TSV in one pass (Aho-Corasick), whatever the
-size of the file, case-insensitively and on word boundaries. A match must start
+size of the file, case-insensitively, on word boundaries and with or without the
+accents of Latin letters. `TYPE` is `PERSON`, `GIVEN_NAME`, `SURNAME` or `LOCATION`;
+the first three are all reported as `PERSON`. A match must start
 with a capital letter, so "вера" and "mark" stay while "Вера" and "Mark" can
 match. A PERSON is reported only as a run of at least `person_min_words`
 adjacent dictionary words ("Petar Jovic"), so a list of first names and
 surnames masks full names without masking a lone word that is also a name;
-an entry of several words counts all its words. Set `person_min_words: 1` for a
+an entry of several words counts all its words. A run that a `GIVEN_NAME` opens may
+also hold `SURNAME` words, one or two initials and the particles `de`, `del`,
+`de la`, `de los` and `de las`; a `SURNAME` anywhere else is ignored. Set `person_min_words: 1` for a
 list of people that must always be masked. The file is read at startup, which
 fails on a missing, empty or invalid file without echoing its content.
-`dictionaries/names.tsv` is a ready-made file of 68,119 first names and
-surnames (EU/EEA, UK, Russia, the Balkans, Serbian in both scripts and every case), rebuilt
+`dictionaries/names.tsv` is a ready-made file of 90,166 first names and
+surnames (EU/EEA, UK, US with its Hispanic surnames, Russia, the Balkans, Serbian in both scripts and every case), rebuilt
 by `scripts/dictionaries/build_names.py`; `scripts/dictionaries` also builds a
 file offline from a Wikidata dump and OSM extracts.
 

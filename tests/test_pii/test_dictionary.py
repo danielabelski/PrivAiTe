@@ -177,3 +177,39 @@ async def test_defaults_report_capitalised_name_runs_only(tmp_path):
         ("PERSON", "Anna Maria"),
         ("LOCATION", "Niš"),
     ]
+
+
+NAMES = (
+    "PERSON\tVoss\nPERSON\tMejía\nPERSON\tNora\nGIVEN_NAME\tJosé\nGIVEN_NAME\tAda\nSURNAME\tQuill\n"
+)
+
+
+@pytest.mark.parametrize(
+    "text, found",
+    [
+        ("Ask Ada Quill today", ["Ada Quill"]),
+        ("Ask Ada B. Quill today", ["Ada B. Quill"]),
+        ("Ask Ada B Quill today", ["Ada B Quill"]),
+        ("Ask Ada B. C. Voss today", ["Ada B. C. Voss"]),
+        ("José de la Mejía", ["José de la Mejía"]),
+        ("Jose Mejia", ["Jose Mejia"]),
+        ("JOSÉ MEJÍA", ["JOSÉ MEJÍA"]),
+        ("José Mejía Quill", ["José Mejía Quill"]),
+        ("Voss Ada Quill", ["Voss Ada Quill"]),
+        ("Nora Voss Quill", ["Nora Voss"]),
+        ("Nora Quill", []),
+        ("Quill Quill", []),
+        ("Quill Voss", []),
+        ("Nora de Voss", []),
+        ("Ada, Quill", []),
+        ("Ada", []),
+    ],
+)
+async def test_surnames_initials_and_particles_need_a_leading_given_name(tmp_path, text, found):
+    path = tmp_path / "dictionary.tsv"
+    path.write_text(NAMES, encoding="utf-8")
+    detector = DictionaryDetector(DictionaryDetectorConfig(enabled=True, path=str(path)))
+    await detector.initialize()
+    result = await detector.detect(text)
+    assert [e.text for e in result] == found
+    assert all(e.entity_type == "PERSON" and text[e.start : e.end] == e.text for e in result)

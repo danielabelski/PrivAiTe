@@ -56,7 +56,7 @@ The current production profile (`foreground_profile: fast`, `pre_scan: false`,
 `external_learner: true`) directly invokes the structured credential and
 contextual name rules, configured dictionaries and custom patterns, plus
 selected structured recognizers for email, IP, IBAN, checksum-valid cards and
-international phones (and Russian ones that start with 8, when `ru` is configured). It skips NLP artifacts and context
+international phones, and local ones of the configured languages: Russian numbers that start with 8 (`ru`), US numbers written `415-867-5309` or `(415) 867-5309` (`en`), and any other US (`en`), Mexican, Spanish or US (`es`) number right after a word such as "phone", "call me", "teléfono" or "llámame". It skips NLP artifacts and context
 enhancement. Configured structured filters and thresholds still apply. One
 external MiniLM learner consumes encrypted jobs and enriches the shared
 signature database. Because signatures match exact tokens globally without
@@ -408,23 +408,26 @@ belong to a configured language (de, es, fr, it, nl, pt, ru). A plate found only
 by its words stays visible where the text repeats it without them. Switch the
 rule off with `disabled_recognizers: ["LicensePlateRecognizer"]`.
 
-## National identity numbers (INN, SNILS, JMBG)
+## National identity numbers
 
-A rule reports the Russian tax number (INN) and insurance number (SNILS), and the
-JMBG of Serbia and the other ex-Yugoslav states, as `GOV_ID` in the request path.
+A rule reports the Russian tax number (INN) and insurance number (SNILS), the JMBG
+of Serbia and the other ex-Yugoslav states, the US SSN, the Mexican CURP and the
+Spanish DNI and NIE as `GOV_ID` (`US_SSN` for the SSN):
 
-- **Next to the acronym** (`ИНН`, `СНИЛС`, `ЈМБГ`, `JMBG`, or a field such as
+- **Next to the acronym** (`ИНН`, `СНИЛС`, `JMBG`, `SSN`, `CURP`, `DNI`, `NIE`, or a field such as
   `inn:` or `snils=`) every number of the right length counts, even when its check
   digit is wrong. The 10-digit INN of a company is reported too.
 - **Without it** only a JMBG (a valid birth date and check digit, and not a
   millisecond timestamp within a year of now) and a SNILS
-  written `123-456-789 01` with a valid check are reported. A bare INN is not: one
+  written `123-456-789 01` with a valid check, an SSN
+  written `536-22-1845`, and a CURP, DNI or NIE with the right check character are
+  reported. A bare INN is not: one
   10-digit number in 11, Unix timestamps included, passes its check.
 
 Once found, a number is masked wherever the rest of the request repeats it exactly,
 such as `{"inn": "..."}` in the arguments of a tool call. A tool argument with no
-earlier mention is scanned without its field name, so only a JMBG or a punctuated
-SNILS is found there. A number spelled out in words is not found. In Adaptive mode it is offered to
+earlier mention is scanned without its field name, so only the numbers of the
+second kind are found there. A number spelled out in words is not found. In Adaptive mode it is offered to
 the learner, which stores it only if `minilm.label_mapping` keeps `GOV_ID`. Switch
 the rule off with `disabled_recognizers: ["GovernmentIdRecognizer"]`.
 

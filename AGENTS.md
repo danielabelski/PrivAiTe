@@ -106,7 +106,7 @@ blocks and an irreversible one stays irreversible. Keep it narrow: rule-matched
 values only (propagating what the ONNX model labels `SECRET` copied a plugin
 name 24 times in one Codex session), 8 characters minimum with a digit, exact
 copies, forward only.
-INN, SNILS and JMBG numbers matched by `GovernmentIdRecognizer` propagate the same
+National numbers matched by `GovernmentIdRecognizer` propagate the same
 way: a tool argument such as `{"inn": "..."}` is scanned without its key.
 The one exception is opt-in: `pii.propagate_names` propagates PERSON
 detections (the name and its capitalised words of 4+ letters), off by default

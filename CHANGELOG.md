@@ -31,6 +31,13 @@ All notable changes to this project are documented here. The format follows
 - `dictionaries/names.tsv`: 2,812 Serbian first names and surnames from Wikidata, in
   every case form, in Cyrillic and in Latin with and without diacritics. Common
   code words ("File List") are out of the list.
+- US, Mexican and Spanish names in the dictionary detector: `names.tsv` gains the US
+  Census lists, and its new types `GIVEN_NAME` and `SURNAME` let a run that a given
+  name opens hold rarer surnames, initials and `de la`. Accents no longer matter.
+- US SSN (`US_SSN`), Mexican CURP and Spanish DNI and NIE (`GOV_ID`) are found by
+  rule.
+- Local US, Mexican and Spanish phones are masked in the fast foreground, by their
+  grouping (US) or next to a word for a phone, when `en` or `es` is configured.
 - Russian personal names by default: `russian_names` turns on automatically when
   `ru` is among the configured languages, unless set explicitly.
 - A startup warning names the labels that a configured `label_mapping` leaves out

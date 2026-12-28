@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import phonenumbers
@@ -26,11 +26,36 @@ from privaite.pii.detector_presidio import (
 )
 from privaite.pii.entity import PIIEntity
 from privaite.pii.recognizer_fast_network import install_fast_network_gates
+from privaite.pii.recognizer_vocab import LanguagePatterns
 
-# Other local number formats need contextual analysis.
+_LOCAL_PHONE = re.compile(r"\d(?<![\w+]\d)(?:[ .()-]{0,3}\d){8,9}(?![\w-])")
+_US_GROUPING = re.compile(r"(?:\(\d{3}\) ?|(?<![.,/-])\d{3}-)\d{3}-\d{4}")
+# Without that grouping a local number needs a word for a phone just before it.
+_CUE_WINDOW = 40
+_PHONE_CUES = LanguagePatterns(
+    {
+        "en": [
+            r"\b(?:(?:tele|cell)?phone|mobile|cell|tel|whatsapp)[^\d\n]{0,20}$",
+            r"\b(?:call|text) (?:me|us|him|her|them)\b[^\d\n]{0,20}$",
+        ],
+        "es": [
+            r"\b(?:tel(?:[eé]fono)?|m[oó]vil|cel(?:ular)?|whatsapp)[^\d\n]{0,20}$",
+            r"\bll[aá]m(?:a|e|ar)(?:me|nos|le|lo|la|les)?\b[^\d\n]{0,20}$",
+        ],
+    },
+    flags=re.IGNORECASE,
+)
+_PHONE_REGIONS = {"en": ("US",), "es": ("MX", "ES", "US")}
 _RUSSIAN_PHONE = re.compile(r"8(?<![\w+.,/-]8)[ (-]{0,3}[3489]\d\d(?:[ )-]{0,3}\d){7}(?![\w-])")
 _INTERNATIONAL_PHONE = re.compile(r"(?<![\w+])\+[1-9](?:[ .()-]{0,3}[0-9]){7,14}(?![0-9])")
 _LANGUAGES = frozenset({"en", "fr", "de", "es", "it", "pt", "nl", "ru"})
+
+
+def _is_phone(value: str, region: str) -> bool:
+    try:
+        return phonenumbers.is_valid_number(phonenumbers.parse(value, region))
+    except phonenumbers.NumberParseException:
+        return False
 
 
 class FastRulesDetector(PIIDetector):
@@ -89,6 +114,23 @@ class FastRulesDetector(PIIDetector):
             raise RuntimeError("Fast rules detector not initialized")
         return await asyncio.to_thread(self._detect, text)
 
+    def _phones(self, text: str) -> Iterator[tuple[tuple[int, int], tuple[str, ...]]]:
+        languages = self.config.languages
+        if "+" in text:
+            yield from ((m.span(), ("RU",)) for m in _INTERNATIONAL_PHONE.finditer(text))
+        if "ru" in languages:
+            yield from ((m.span(), ("RU",)) for m in _RUSSIAN_PHONE.finditer(text))
+        local = [language for language in _PHONE_REGIONS if language in languages]
+        for m in _LOCAL_PHONE.finditer(text) if local else ():
+            start = m.start() - (text[m.start() - 1 : m.start()] == "(")
+            if "en" in local and _US_GROUPING.fullmatch(text, start, m.end()):
+                yield (start, m.end()), ("US",)
+                continue
+            before = text[max(0, start - _CUE_WINDOW) : start]
+            for language in local:
+                if any(cue.search(before) for cue in _PHONE_CUES.for_language(language)):
+                    yield (start, m.end()), _PHONE_REGIONS[language]
+
     def _detect(self, text: str) -> list[PIIEntity]:
         configured = set(self.config.entities or ())
         matches: list[tuple[str, Any]] = []
@@ -130,17 +172,14 @@ class FastRulesDetector(PIIDetector):
             results.append(
                 entity if name == "CustomPatternRecognizer" else refine_boundary(text, entity)
             )
-        if not configured or "PHONE_NUMBER" in configured:
-            phones = [*_INTERNATIONAL_PHONE.finditer(text)] if "+" in text else []
-            if "ru" in self.config.languages:
-                phones += _RUSSIAN_PHONE.finditer(text)
-            for match in phones:
-                try:
-                    number = phonenumbers.parse(match.group(), "RU")
-                except phonenumbers.NumberParseException:
-                    continue
-                if phonenumbers.is_valid_number(number) and self.config.score_threshold <= 0.85:
-                    results.append(
-                        PIIEntity("PHONE_NUMBER", match.group(), *match.span(), 0.85, self.name)
-                    )
+        if (not configured or "PHONE_NUMBER" in configured) and self.config.score_threshold <= 0.85:
+            spans = {
+                span
+                for span, regions in self._phones(text)
+                if any(_is_phone(text[slice(*span)], region) for region in regions)
+            }
+            results += [
+                PIIEntity("PHONE_NUMBER", text[start:end], start, end, 0.85, self.name)
+                for start, end in sorted(spans)
+            ]
         return results

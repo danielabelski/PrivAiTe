@@ -176,3 +176,33 @@ async def test_russian_phone_and_introduction(text, found):
         rules = FastRulesDetector(PresidioDetectorConfig(languages=languages))
         await rules.initialize()
         assert [e.text for e in await rules.detect(text)] == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "language", "found"),
+    [
+        ("Fax (415) 555-0132 or 415-867-5309.", "en", ["(415) 555-0132", "415-867-5309"]),
+        ("Phone: 415.867.5309", "en", ["415.867.5309"]),
+        ("Call me on 4158675309", "en", ["4158675309"]),
+        ("Mi teléfono es 55 5123 4567", "es", ["55 5123 4567"]),
+        ("Llámame al 612 345 678", "es", ["612 345 678"]),
+        ("cel. (33) 3123 4567", "es", ["(33) 3123 4567"]),
+        ("Order 4158675309, part 612 345 678", "en", []),
+        ("Phone: 1234567890", "en", []),
+        ("id-415-867-5309 and 415-867-5309-1", "en", []),
+        ("version 1.415-867-5309", "en", []),
+        ("Pedido 55 5123 4567", "es", []),
+        ("Móvil 000 000 000", "es", []),
+    ],
+)
+async def test_local_phone_needs_its_grouping_or_a_cue_in_a_configured_language(
+    text, language, found
+):
+    from privaite.config.schema import PresidioDetectorConfig
+    from privaite.pii.detector_fast_rules import FastRulesDetector
+
+    for languages, expected in (([language], found), (["de"], [])):
+        rules = FastRulesDetector(PresidioDetectorConfig(languages=languages))
+        await rules.initialize()
+        result = await rules.detect(text)
+        assert [e.text for e in result if e.entity_type == "PHONE_NUMBER"] == expected

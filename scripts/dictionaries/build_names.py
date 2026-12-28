@@ -4,12 +4,16 @@ Sources: Faker's person lists (MIT) for the EU/EEA, UK, Swiss, Russian,
 Ukrainian, Belarusian and South Slavic locales, Serbian/Croatian/Bosnian names
 transliterated to Serbian Cyrillic, PasteGuard's given_names.txt (CC BY 4.0), and
 serbian_names.txt (Wikidata, CC0, see fetch_serbian_names.py) in every case form,
-in Latin with and without diacritics and in Cyrillic.
+in Latin with and without diacritics and in Cyrillic, and the US Census lists
+(public domain, see fetch_census_names.py).
 The detector reports a run of 2+ adjacent dictionary words, so single entries
-here never mask a lone word.
+here never mask a lone word. Words of the two given name lists are written as
+GIVEN_NAME, and a census surname that no other source has as SURNAME: it counts only
+in a run that a given name opens.
 
     python scripts/dictionaries/build_names.py dictionaries/given_names.txt \
-        dictionaries/serbian_names.txt dictionaries/names.tsv
+        dictionaries/serbian_names.txt dictionaries/us_given_names.txt \
+        dictionaries/us_surnames.txt dictionaries/names.tsv
 """
 
 import sys
@@ -277,7 +281,7 @@ def valid(word):
     )
 
 
-def main(given_names, serbian_names, out):
+def main(given_names, serbian_names, us_given_names, us_surnames, out):
     entries = set()
     for locale in AVAILABLE_LOCALES:
         if locale.split("_")[-1] not in COUNTRIES:
@@ -289,16 +293,23 @@ def main(given_names, serbian_names, out):
         entries |= {w for w in words if valid(w)}
         if locale in SOUTH_SLAVIC_LATIN:
             entries |= {cyrillic(w) for w in words if valid(w)}
-    with open(given_names, encoding="utf-8") as source:
-        entries |= {w.strip() for w in source if valid(w.strip())}
+    given = set()
+    for path in (given_names, us_given_names):
+        with open(path, encoding="utf-8") as source:
+            given |= {w.strip() for w in source if valid(w.strip())}
     with open(serbian_names, encoding="utf-8") as source:
         for word in source:
             for form in serbian_cases(word.strip()):
                 entries |= {w for w in serbian_spellings(form) if valid(w)}
+    entries -= given
+    known = {w.casefold() for w in entries | given}
+    with open(us_surnames, encoding="utf-8") as source:
+        surnames = {w for w in map(str.strip, source) if valid(w) and w.casefold() not in known}
     with open(out, "w", encoding="utf-8", newline="\n") as sink:
-        sink.writelines(f"PERSON\t{w}\n" for w in sorted(entries))
-    print(f"{len(entries)} names")
+        for kind, words in (("PERSON", entries), ("GIVEN_NAME", given), ("SURNAME", surnames)):
+            sink.writelines(f"{kind}\t{w}\n" for w in sorted(words))
+    print(f"{len(entries) + len(given) + len(surnames)} names")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:6])

@@ -36,6 +36,7 @@ from privaite.pii.detector_base import PIIDetector
 from privaite.pii.entity import PIIEntity, merge_entities
 from privaite.pii.mapping import PIIMapping, new_request_mapping
 from privaite.pii.probe import probe_step, scrub_probe
+from privaite.pii.recognizer_gov_id import ID_TYPES
 from privaite.pii.signatures import SignatureStore
 from privaite.pii.window_cache import inference_request
 
@@ -748,8 +749,8 @@ class PIIEngine:
             value = text[match.start : match.end]
             if _token_shaped(value) and any_covers(match.start, match.end):
                 mapping.remember(value, match.entity_type)
-        found_id = self._gov_id_rules and any(e.entity_type == "GOV_ID" for e in entities)
-        for match in self._gov_id_rules.analyze(text, ["GOV_ID"]) if found_id else ():
+        found_id = self._gov_id_rules and any(e.entity_type in ID_TYPES for e in entities)
+        for match in self._gov_id_rules.analyze(text, []) if found_id else ():
             if any_covers(match.start, match.end):
                 mapping.remember(text[match.start : match.end], match.entity_type)
         copies: list[PIIEntity] = []
