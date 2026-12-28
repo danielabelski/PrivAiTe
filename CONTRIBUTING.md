@@ -8,7 +8,7 @@ Thanks for your interest in contributing!
 git clone https://github.com/danielabelski/PrivAiTe.git
 cd PrivAiTe
 pip install -e ".[dev]"
-python -m privaite download-models
+for m in en_core_web_lg fr_core_news_md de_core_news_md es_core_news_md pt_core_news_md ru_core_news_md; do python -m spacy download $m; done
 ```
 
 ## Running tests

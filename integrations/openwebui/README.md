@@ -77,12 +77,12 @@ older one the filter refuses the request rather than silently forwarding the PII
 
   ```dockerfile
   FROM ghcr.io/open-webui/open-webui:main
-  RUN pip install --no-cache-dir "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz" && \
-      python -m spacy download en_core_web_lg
+  RUN pip install --no-cache-dir "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz"
+  # Only for onnx, light or minilm, one line per configured language:
+  # RUN python -m spacy download en_core_web_lg && python -m spacy download fr_core_news_md
   ```
 
-  Then the first request only loads what is already on disk (leave the spaCy line out
-  with `adaptive`). Raising the container's memory limit also helps, and
+  Then the first request only downloads the model of the preset. Raising the container's memory limit also helps, and
   running PrivAiTe as a standalone proxy avoids the problem entirely.
 - This is local pseudonymization, not guaranteed anonymization. See the Threat
   model in the main README.

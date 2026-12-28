@@ -49,11 +49,11 @@ Placeholders also look different: `<PERSON_PVT_1>` here, `<PERSON_1>` in the ori
 
 All of it is on without any setting: the first start creates the key, the database and the encrypted queue by itself. In gateway mode the agent's own prompt takes the same two paths.
 
-**What that costs.** A name, secret or address that no rule and no dictionary knows can reach the provider until it is learned, and nothing else is learned: birth dates, and cities or countries without a street and a number, are not masked. If finding more at the first mention matters more to you than speed, set `preset: onnx` ([compare them](https://github.com/danielabelski/PrivAiTe#benchmark)).
+**What that costs.** A name, secret or address that no rule and no dictionary knows can reach the provider until it is learned, and nothing else is learned: birth dates, and cities or countries without a street and a number, are not masked. If finding more at the first mention matters more to you than speed, set `preset: onnx` ([how](https://github.com/danielabelski/PrivAiTe#other-presets)).
 
 **Do not mix the two projects.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` on Docker Hub and the Open WebUI hub listing are the original, without these changes. The fork is not on PyPI or Docker Hub. Its versions are its own from 0.9.0 on, so the same number in both projects does not mean the same code. Report problems with the fork in [its issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Image tags:** `0.10.1` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only. They contain the default two-path scheme. The same tags with `-full` (`0.10.1-full`, `latest-full`) also contain the models of `onnx` and `light`: those two presets start only from a `-full` image.
+**Image tags:** `0.10.1` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only. They contain the default two-path scheme. The same tags with `-full` (`0.10.1-full`, `latest-full`) also contain the models of the [other presets](https://github.com/danielabelski/PrivAiTe#other-presets), which start only from a `-full` image.
 
 ## See it work in one command, no API key
 
@@ -91,6 +91,31 @@ OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config pr
 The first start downloads the detection model (about 120 MB) and creates the key and the database in `~/.privaite`. In Windows PowerShell use `curl.exe`, and set the keys before the last command: `$env:OPENAI_API_KEY="sk-..."; $env:PRIVAITE_API_KEYS="change-me"`.
 
 **Connect:** point any OpenAI-compatible client at `http://localhost:8400/v1` with the key `change-me` (from Open WebUI running in Docker: `http://host.docker.internal:8400/v1`). For Ollama, Azure or any other provider, [write your own config](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md) and [mount it in Docker](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#docker-with-a-custom-config). Client snippets are in [`examples/`](https://github.com/danielabelski/PrivAiTe/tree/main/examples/).
+
+## Other presets
+
+The default two-path scheme needs no setting. Everything else is one line in the config, `pii.preset`:
+
+| Preset | What it does instead | Docker | pip |
+|---|---|---|---|
+| `onnx` | A large model checks every request before it leaves. Finds more at the first mention and can [block types](https://github.com/danielabelski/PrivAiTe/blob/main/docs/policy.md); slower, about 4 GB of memory, learns nothing | `-full` image | download the spaCy models once |
+| `light` | Rules and spaCy, no model of its own; about 2.5 GB of memory | `-full` image | the same |
+| `minilm` | PrivAiTe's MiniLM checks every request before it leaves, learns nothing; about 3 GB of memory | `-full` image, and set `pii.detectors.minilm.backend: onnx_int8` | the same |
+| `ultrafast` | The same on the Apple Neural Engine, for agent CLIs on a Mac | not available | macOS only, install the [`ane` extra](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#privaite-minilm-model) |
+
+For example `onnx`, in Docker:
+```bash
+curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.10.1/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
+docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.10.1-full
+```
+
+With pip, take the same `privaite.yaml`, download the spaCy models it needs, then start:
+```bash
+python -m privaite download-models --config privaite.yaml
+OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.yaml
+```
+
+On Windows, download the file with `curl.exe -fsSLo privaite.yaml` and change its `preset:` line by hand. How they compare: [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark) and [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets).
 
 ## Claude Code and Codex
 
@@ -158,10 +183,10 @@ For GDPR or HIPAA, treat this as pseudonymization plus transfer minimization; yo
 
 ## Docs
 
-- **Presets:** `adaptive` is the default. `onnx` checks every request with a large model before it leaves: it finds more at the first mention, but it is slower, needs about 4 GB of memory and learns nothing; in Docker use a `-full` image, with pip run `python -m privaite download-models` before its first start. `light` is rules and spaCy only, without a model; it needs the same preparation. `minilm` and `ultrafast` move PrivAiTe's own model to the synchronous path: it checks every request before it leaves, `ultrafast` on the Apple Neural Engine for agent CLIs on a Mac. [Presets](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
+- **Presets:** the default and the [other presets](https://github.com/danielabelski/PrivAiTe#other-presets), with measurements. [Presets](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
 - **Your own types and hard blocks:** regex `custom_patterns`, an `allow_list` for strings that only look like PII, a per-type fate, and `block_entities` for what must never leave. [Your policy, your types](https://github.com/danielabelski/PrivAiTe/blob/main/docs/policy.md)
 - **What is scanned and what is not:** the exact request fields. [API reference](https://github.com/danielabelski/PrivAiTe/blob/main/docs/api.md#what-gets-anonymized)
-- **Everything else:** [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md), [configuration](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md), [redacting PII before an LLM call](https://github.com/danielabelski/PrivAiTe/blob/main/docs/redact-pii-before-llm.md), [changelog](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md). To develop: clone, `pip install -e ".[dev]"`, `python -m privaite download-models`, then `python -m pytest tests/`.
+- **Everything else:** [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md), [configuration](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md), [redacting PII before an LLM call](https://github.com/danielabelski/PrivAiTe/blob/main/docs/redact-pii-before-llm.md), [changelog](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md). To develop: clone, then follow [CONTRIBUTING.md](https://github.com/danielabelski/PrivAiTe/blob/main/CONTRIBUTING.md).
 
 ## License
 

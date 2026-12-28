@@ -1,17 +1,26 @@
 ---
 description: >-
-  How PrivAiTe detects PII: Microsoft Presidio (regex + spaCy NER), the
-  openai/privacy-filter ONNX model and the PrivAiTe MiniLM model, what
-  each engine catches, presets and known limitations.
+  How PrivAiTe detects PII: rules, a name dictionary and learned values before
+  each request, the PrivAiTe MiniLM model in the background, and the Presidio and
+  openai/privacy-filter engines of the other presets, with known limitations.
 ---
 
-# How PrivAiTe detects PII locally, with Presidio and OpenAI's privacy-filter model
+# How PrivAiTe detects PII locally
 
-PrivAiTe uses two detection engines that can run together or separately.
+By default (`preset: adaptive`) detection works on two paths:
+
+| Path | What runs | More |
+|---|---|---|
+| **Synchronous**, before each request leaves | PrivAiTe's rules for secrets, contacts, cards, [street addresses](#street-addresses) and [national numbers](#national-identity-numbers), a dictionary of full names, and every value learned so far. No model | [the foreground](#adaptive-fast-production-foreground) |
+| **Asynchronous**, after it | [PrivAiTe MiniLM](#privaite-minilm) reads the same text in its own process and stores new names, secrets and street addresses in the learning database | [the preset](configuration.md#adaptive-preset-the-default) |
+
+The other presets put a model or spaCy in front of every request instead: Presidio
+with spaCy, alone (`light`) or together with OpenAI's Privacy Filter (`onnx`) or MiniLM
+(`minilm`). [Compare them](#presets), or [switch](https://github.com/danielabelski/PrivAiTe#other-presets).
 
 ## Presidio (Microsoft): regex + spaCy NER
 
-The default engine. Handles structured PII through pattern matching and basic NER.
+The base of `onnx`, `light` and `minilm`. Handles structured PII through pattern matching and basic NER. The default `adaptive` preset uses only its rules, without spaCy.
 
 | What it detects | How |
 |---|---|
@@ -131,7 +140,7 @@ The int8 `quantized` export is faster still but lost 13 labelled values for 8
 gained, doubled the false positives and peaked at 8.8 GB, so it is not
 recommended.
 
-## Why two engines?
+## Why does `onnx` use two engines?
 
 Neither is perfect alone:
 
@@ -154,7 +163,7 @@ Neither is perfect alone:
 
 \*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
 
-**`onnx`** combines contextual recognition with structured rules. **`light`** uses Presidio and the same structured-secret rules; it has no contextual Privacy Filter model, and needs no model download beyond the spaCy language models. It misses names that no cue introduces when the text is not in the first configured language: `privaite verify --preset light` reports the English name of its own demo as leaked.
+**`onnx`** combines contextual recognition with structured rules. **`light`** uses Presidio and the same structured-secret rules; it has no contextual Privacy Filter model, and needs no model download beyond the spaCy language models. It misses names that no cue introduces when the text is not in the first configured language.
 
 **Secrets in code.** Measured on Samsung's [CredData](https://github.com/Samsung/CredData) (real code from 154 public repositories PrivAiTe's model never trained on, credentials reviewed by hand), `onnx` fully masks 60% of the credentials and `minilm` 35% with the 0.8.1 rules (22% for the model alone). Both catch private keys, JWTs, Basic headers, URL credentials and most passwords; what separates them is the generic keys and secrets assigned under arbitrary names, which the Privacy Filter model finds far more often (generic secrets 86% against 13%). For an agent working in code full of keys, keep the default `onnx`; `minilm` and `ultrafast` are the better choice where names dominate, in conversations and documents.
 

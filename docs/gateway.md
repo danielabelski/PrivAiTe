@@ -85,8 +85,8 @@ gateway:
     # base_url: "https://chatgpt.com/backend-api/codex"     # Codex subscription login
 ```
 
-**The detection cache is on with the default preset; turn it on yourself with the
-others.** Agent CLIs resend the whole
+**The detection cache is on with the default preset: nothing to set. Turn it on
+yourself with the others**, as in the example below. Agent CLIs resend the whole
 conversation every turn, so without the cache every turn re-scans the entire
 history and the scrub cost grows with the context: on a large measured session
 the per-request scrub peaked at 42 s with Claude Code and 72 s with Codex,
@@ -98,7 +98,7 @@ details in the
 
 ```yaml
 pii:
-  preset: onnx
+  preset: onnx            # not needed with the default, adaptive
   detection_cache:
     enabled: true
 ```

@@ -149,7 +149,7 @@ The benchmark is public and reproducible. Run it yourself.
   and the database. [How it works and what it misses](configuration.md#adaptive-preset-the-default)
 - **onnx.** A large model checks every request before it leaves. Finds more at the
   first mention; slower, about 4 GB of memory, no learning. In Docker use
-  a `-full` image, with pip run `python -m privaite download-models` before its first start.
+  a `-full` image, with pip run `python -m privaite download-models --config privaite.yaml` before its first start.
 - **light.** Presidio with PrivAiTe's recognizers; 0.5.0 also
   covers common structured-secret formats. No Privacy Filter model is loaded;
   spaCy language models are still required (a `-full` image has them). It misses names
@@ -158,6 +158,9 @@ The benchmark is public and reproducible. Run it yourself.
   request, in place of the Privacy Filter: `minilm` on CPU anywhere, `ultrafast` on the Apple
   Neural Engine with Presidio running without spaCy, for agent CLIs on a Mac.
   [Details](detection.md#privaite-minilm)
+
+Ready commands for each of them:
+[other presets](https://github.com/danielabelski/PrivAiTe#other-presets).
 
 ---
 
@@ -187,7 +190,7 @@ full quickstart, config reference, and threat model are in the
 ## Docs
 
 - [How to redact PII before sending prompts to an LLM](redact-pii-before-llm.md): where PII hides in a request, the three ways to remove it, and how to check the result
-- [How PrivAiTe detects PII locally](detection.md): the two engines, what each catches, known limitations
+- [How PrivAiTe detects PII locally](detection.md): the two default paths, the engines of the other presets, known limitations
 - [Configuration reference](configuration.md): providers, presets, anonymization methods, `block_entities`, custom patterns
 - [Your policy, your types](policy.md): the three mechanisms above as one deterministic, dry-runnable policy
 - [API reference](api.md): endpoints and the exact scanned/unscanned request surface

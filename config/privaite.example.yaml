@@ -132,7 +132,7 @@ pii:
   # rejected (HTTP 400) instead of being pseudonymized. Empty by default, so
   # every detected type is masked and forwarded as usual. Opt-in per type.
   block_entities: []
-  # block_entities: ["US_SSN", "CREDIT_CARD"]
+  # block_entities: ["US_SSN", "CREDIT_CARD"]  # needs preset: "onnx"
 
   anonymization:
     method: "placeholder"

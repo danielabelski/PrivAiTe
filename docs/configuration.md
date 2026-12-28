@@ -487,6 +487,10 @@ elsewhere), readable by the owner only:
 - **The Open WebUI filter and the LiteLLM guardrail** use the same scheme by default and
   start the learner themselves.
 
+To use another preset, change `pii.preset`; the models each one needs and ready
+commands are in the README under
+[other presets](https://github.com/danielabelski/PrivAiTe#other-presets).
+
 Before 0.10.0 a config without a `preset` meant `onnx`: name it to keep the old
 behavior.
 
@@ -737,8 +741,9 @@ pii:
 ```
 
 Each language needs its spaCy model on the `spacy` path. Fetch them on demand
-with `python -m privaite download-models` (or `python -m spacy download
-de_core_news_md` individually). Detection never downloads at runtime: a missing
+with `python -m privaite download-models --config privaite.yaml` (or `python -m spacy
+download de_core_news_md` individually). Name your config: without one the command
+assumes the default preset, which needs none. Detection never downloads at runtime: a missing
 model fails fast at startup with guidance. The fast foreground
 (`adaptive.foreground_profile: fast`) and `nlp_engine: blank` load no spaCy
 model at all.
@@ -893,7 +898,8 @@ pii:
 ```
 
 Fetch the spaCy models for the configured languages once, on demand:
-`python -m privaite download-models`. Detection never downloads at runtime.
+`python -m privaite download-models --config privaite.yaml`. Detection never downloads
+at runtime.
 
 `backend`: `onnx` is the fp32 export and gives exactly the trained model's
 spans; `onnx_int8` is 4 times smaller and about twice as fast on CPU, for a

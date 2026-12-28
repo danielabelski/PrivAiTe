@@ -53,7 +53,7 @@ ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 
 **Не смешивайте два проекта.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` на Docker Hub и страница в каталоге Open WebUI — это оригинал, без этих изменений. Форка нет ни на PyPI, ни на Docker Hub. С версии 0.9.0 нумерация у форка своя, поэтому одинаковый номер в двух проектах не означает одинаковый код. О проблемах форка пишите в [его Issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Теги образа:** `0.10.1` и `latest` — релизы для amd64 и arm64; `main` — последний коммит, только amd64. В них схема по умолчанию с двумя путями. Те же теги с `-full` (`0.10.1-full`, `latest-full`) содержат ещё и модели `onnx` и `light`: эти два пресета запускаются только из образа `-full`.
+**Теги образа:** `0.10.1` и `latest` — релизы для amd64 и arm64; `main` — последний коммит, только amd64. В них схема по умолчанию с двумя путями. Те же теги с `-full` (`0.10.1-full`, `latest-full`) содержат ещё и модели [других пресетов](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#другие-пресеты): те запускаются только из образа `-full`.
 
 ## Посмотреть в работе одной командой, без API-ключа
 
@@ -91,6 +91,31 @@ OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config pr
 Первый запуск скачивает модель распознавания (около 120 МБ) и создаёт ключ и базу в `~/.privaite`. В Windows PowerShell используйте `curl.exe`, а ключи задайте перед последней командой: `$env:OPENAI_API_KEY="sk-..."; $env:PRIVAITE_API_KEYS="change-me"`.
 
 **Подключение:** направьте любой OpenAI-совместимый клиент на `http://localhost:8400/v1` с ключом `change-me` (из Open WebUI в Docker: `http://host.docker.internal:8400/v1`). Для Ollama, Azure или другого провайдера [напишите свой конфиг](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md) и [подключите его в Docker](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#docker-with-a-custom-config). Примеры клиентов — в [`examples/`](https://github.com/danielabelski/PrivAiTe/tree/main/examples/).
+
+## Другие пресеты
+
+Схема по умолчанию с двумя путями не требует настройки. Всё остальное включается одной строкой в конфиге, `pii.preset`:
+
+| Пресет | Что делает вместо неё | Docker | pip |
+|---|---|---|---|
+| `onnx` | Большая модель проверяет каждый запрос до отправки. Находит больше с первого упоминания и умеет [блокировать типы](https://github.com/danielabelski/PrivAiTe/blob/main/docs/policy.md); медленнее, около 4 ГБ памяти, ничему не учится | образ `-full` | один раз скачать модели spaCy |
+| `light` | Правила и spaCy, без собственной модели; около 2,5 ГБ памяти | образ `-full` | так же |
+| `minilm` | MiniLM от PrivAiTe проверяет каждый запрос до отправки, ничему не учится; около 3 ГБ памяти | образ `-full` и `pii.detectors.minilm.backend: onnx_int8` | так же |
+| `ultrafast` | То же на Apple Neural Engine, для агентских CLI на Mac | недоступен | только macOS, нужен [набор `ane`](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#privaite-minilm-model) |
+
+Например, `onnx` в Docker:
+```bash
+curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.10.1/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
+docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.10.1-full
+```
+
+Через pip возьмите тот же `privaite.yaml`, скачайте нужные ему модели spaCy и запустите:
+```bash
+python -m privaite download-models --config privaite.yaml
+OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.yaml
+```
+
+В Windows скачайте файл через `curl.exe -fsSLo privaite.yaml` и измените в нём строку `preset:` вручную. Сравнение: [бенчмарк](https://github.com/danielabelski/PrivAiTe#benchmark) и [распознавание](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets).
 
 ## Claude Code и Codex
 
@@ -158,10 +183,10 @@ PrivAiTe делает **локальную псевдонимизацию**, а 
 
 ## Документация
 
-- **Пресеты:** `adaptive` — по умолчанию. `onnx` проверяет каждый запрос большой моделью до отправки: находит больше с первого упоминания, но работает медленнее, требует около 4 ГБ памяти и ничему не учится; в Docker нужен образ `-full`, а при установке через pip перед первым запуском выполните `python -m privaite download-models`. `light` — только правила и spaCy, без модели; подготовка нужна такая же. `minilm` и `ultrafast` переносят собственную модель PrivAiTe на синхронный путь: она проверяет каждый запрос до отправки, `ultrafast` — на Apple Neural Engine для агентских CLI на Mac. [Пресеты](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
+- **Пресеты:** схема по умолчанию и [другие пресеты](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#другие-пресеты), с замерами. [Пресеты](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
 - **Свои типы и жёсткие блокировки:** регулярные `custom_patterns`, `allow_list` для строк, которые только похожи на персональные данные, судьба каждого типа и `block_entities` для того, что не должно уйти никогда. [Ваша политика, ваши типы](https://github.com/danielabelski/PrivAiTe/blob/main/docs/policy.md)
 - **Что сканируется, а что нет:** точные поля запроса. [Справочник API](https://github.com/danielabelski/PrivAiTe/blob/main/docs/api.md#what-gets-anonymized)
-- **Всё остальное:** [распознавание](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md), [конфигурация](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md), [очистка персональных данных перед вызовом LLM](https://github.com/danielabelski/PrivAiTe/blob/main/docs/redact-pii-before-llm.md), [список изменений](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md). Документация на английском. Для разработки: склонируйте репозиторий, выполните `pip install -e ".[dev]"`, `python -m privaite download-models`, затем `python -m pytest tests/`.
+- **Всё остальное:** [распознавание](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md), [конфигурация](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md), [очистка персональных данных перед вызовом LLM](https://github.com/danielabelski/PrivAiTe/blob/main/docs/redact-pii-before-llm.md), [список изменений](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md). Документация на английском. Для разработки: склонируйте репозиторий, затем следуйте [CONTRIBUTING.md](https://github.com/danielabelski/PrivAiTe/blob/main/CONTRIBUTING.md).
 
 ## Лицензия
 

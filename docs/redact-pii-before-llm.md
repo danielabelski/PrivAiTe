@@ -92,7 +92,9 @@ Pick this if several clients talk to the model, or if any of them is an agent.
 
 ## None of this is a guarantee
 
-Detection is statistical. PrivAiTe's `onnx` preset fully masks 72.7% of
+Detection is statistical. PrivAiTe's default `adaptive` preset is built for speed: it
+fully masks 29.1% of direct identifiers at the first mention and about 48% once its
+background model has learned them (an estimate). The `onnx` preset fully masks 72.7% of
 direct identifiers on the 3 public corpora of privaite-bench that PrivAiTe's own
 model never trained on, with the [harness open so the number can be rerun](https://github.com/crp4222/privaite-bench).
 Per type it ranges from 88% to 92% on person names, government and network IDs

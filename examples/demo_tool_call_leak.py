@@ -15,11 +15,11 @@ What this does, on 127.0.0.1 only (nothing leaves your machine):
 
 Prerequisites:
     pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz"
-    python -m spacy download en_core_web_lg
+    python -m spacy download en_core_web_lg            # only for light and onnx
 
 Run:
-    python examples/demo_tool_call_leak.py             # light preset, no model download
-    python examples/demo_tool_call_leak.py --preset onnx   # default prod preset (downloads model)
+    python examples/demo_tool_call_leak.py             # the default preset, adaptive
+    python examples/demo_tool_call_leak.py --preset onnx   # a large model before every request
 """
 
 from __future__ import annotations
@@ -156,7 +156,7 @@ def _wait_ready(url: str, proxy: subprocess.Popen, timeout: float = 180.0) -> No
             tail = (proxy.stdout.read() if proxy.stdout else "")[-2000:]
             sys.exit(
                 f"PrivAiTe exited during startup:\n{tail}\n"
-                "Hint: install privaite (see README.md), then python -m privaite download-models"
+                "Hint: install privaite (see README.md), and for light and onnx the spaCy model"
             )
         try:
             if httpx.get(url, timeout=2.0).status_code == 200:
@@ -170,10 +170,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--preset",
-        default="light",
-        choices=["light", "onnx"],
-        help="light: no model download, classic PII. onnx: the production default "
-        "(downloads the detection model on first run).",
+        default="adaptive",
+        choices=["adaptive", "light", "onnx"],
+        help="adaptive: the default, rules at once and MiniLM in the background. "
+        "light: rules and spaCy. onnx: a large model before every request.",
     )
     args = parser.parse_args()
 
@@ -220,12 +220,16 @@ def main() -> None:
         },
         "logging": {"format": "text", "level": "warning"},
     }
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         config_path = Path(tmp) / "privaite.yaml"
         config_path.write_text(json.dumps(config), encoding="utf-8")  # YAML is a JSON superset
         proxy = subprocess.Popen(
             [sys.executable, "-m", "privaite", "--config", str(config_path)],
-            env={**os.environ, "PRIVAITE_API_KEYS": PROXY_KEY},
+            env={
+                **os.environ,
+                "PRIVAITE_API_KEYS": PROXY_KEY,
+                "PRIVAITE_STATE_DIR": f"{tmp}/state",
+            },
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
