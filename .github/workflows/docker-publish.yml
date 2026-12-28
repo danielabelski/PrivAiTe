@@ -58,7 +58,7 @@ jobs:
       - name: Smoke test the image
         run: docker run --rm -i --entrypoint python privaite:smoke - < scripts/smoke_image.py
 
-      - name: Run the README check: default preset, background learning included
+      - name: Run the README check with the default preset, background learning included
         run: docker run --rm --network none privaite:smoke python -m privaite verify
 
       - name: Run the same check with the onnx preset

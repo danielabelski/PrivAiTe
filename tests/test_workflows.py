@@ -10,8 +10,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+import yaml
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
-AUDIT = (REPO_ROOT / ".github" / "workflows" / "audit.yml").read_text()
+WORKFLOWS = REPO_ROOT / ".github" / "workflows"
+AUDIT = (WORKFLOWS / "audit.yml").read_text()
 
 
 def _ignored_advisories() -> list[str]:
@@ -51,3 +55,8 @@ def test_the_image_is_smoke_tested_before_it_is_pushed() -> None:
     push = DOCKER_PUBLISH.index("push: true")
     assert smoke < push
     assert "load: true" in DOCKER_PUBLISH[:smoke]
+
+
+@pytest.mark.parametrize("path", sorted(WORKFLOWS.glob("*.yml")), ids=lambda path: path.name)
+def test_every_workflow_is_valid_yaml(path: Path) -> None:
+    assert yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
