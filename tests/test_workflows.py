@@ -57,6 +57,16 @@ def test_the_image_is_smoke_tested_before_it_is_pushed() -> None:
     assert "load: true" in DOCKER_PUBLISH[:smoke]
 
 
+@pytest.mark.parametrize("path", ["Dockerfile", ".github/workflows/ci.yml"])
+def test_a_failed_spacy_download_is_retried(path: str) -> None:
+    """spaCy asks GitHub for its version table before every model and gives up on the
+    first 503, which failed three CI runs in one day."""
+    text = (REPO_ROOT / path).read_text(encoding="utf-8")
+    downloads = re.findall(r"spacy download.*", text)
+    assert len(downloads) == 1
+    assert "&& continue 2" in downloads[0]
+
+
 @pytest.mark.parametrize("path", sorted(WORKFLOWS.glob("*.yml")), ids=lambda path: path.name)
 def test_every_workflow_is_valid_yaml(path: Path) -> None:
     assert yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]

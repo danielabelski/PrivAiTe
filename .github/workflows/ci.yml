@@ -35,12 +35,13 @@ jobs:
 
       - name: Download spaCy models
         run: |
-          python -m spacy download en_core_web_lg
-          python -m spacy download fr_core_news_md
-          python -m spacy download de_core_news_md
-          python -m spacy download es_core_news_md
-          python -m spacy download pt_core_news_md
-          python -m spacy download ru_core_news_md
+          for model in en_core_web_lg fr_core_news_md de_core_news_md es_core_news_md pt_core_news_md ru_core_news_md; do
+            for pause in 10 30 60 120 0; do
+              python -m spacy download "$model" && continue 2
+              sleep "$pause"
+            done
+            exit 1
+          done
 
       - name: Download Privacy Filter tokenizer
         run: |

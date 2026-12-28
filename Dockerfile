@@ -63,12 +63,13 @@ CMD ["sh", "-c", "if [ -f /app/config/privaite.yaml ]; then CFG=/app/config/priv
 # with the -full tag suffix.
 FROM slim AS full
 USER root
-RUN python -m spacy download en_core_web_lg && \
-    python -m spacy download ru_core_news_md && \
-    python -m spacy download fr_core_news_md && \
-    python -m spacy download de_core_news_md && \
-    python -m spacy download es_core_news_md && \
-    python -m spacy download pt_core_news_md
+RUN for model in en_core_web_lg ru_core_news_md fr_core_news_md de_core_news_md es_core_news_md pt_core_news_md; do \
+      for pause in 10 30 60 120 0; do \
+        python -m spacy download "$model" && continue 2; \
+        sleep "$pause"; \
+      done; \
+      exit 1; \
+    done
 USER privaite
 
 # Pre-download the default ONNX Privacy Filter model and tokenizer so the
