@@ -57,13 +57,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 logger.warning(
                     "PII preset 'light' with a pinned presidio.entities allowlist "
                     "detects only those types. Remove the entities pin for full "
-                    "light recall (~45% on the benchmark), or use preset 'onnx' "
-                    "for ~73%."
+                    "light recall (~76% on the benchmark), or use preset 'onnx' "
+                    "for ~95%."
                 )
             else:
                 logger.warning(
-                    "PII preset 'light' is the fast Presidio-only path (~45% recall "
-                    "on the benchmark). Use preset 'onnx' for ~73% if recall matters."
+                    "PII preset 'light' is the fast Presidio-only path (~76% recall "
+                    "on the benchmark). Use preset 'onnx' for ~95% if recall matters."
                 )
     else:
         app.state.pii_engine = None

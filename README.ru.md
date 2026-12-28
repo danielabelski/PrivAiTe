@@ -55,12 +55,12 @@ ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 
 **Не смешивайте два проекта.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` на Docker Hub и страница в каталоге Open WebUI — это оригинал, без этих изменений. Форка нет ни на PyPI, ни на Docker Hub. С версии 0.9.0 нумерация у форка своя, поэтому одинаковый номер в двух проектах не означает одинаковый код. О проблемах форка пишите в [его Issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Теги образа:** `0.11.0` и `latest` — релизы для amd64 и arm64; `main` — последний коммит, только amd64. В них схема по умолчанию с двумя путями. Те же теги с `-full` (`0.11.0-full`, `latest-full`) содержат ещё и модели [других пресетов](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#другие-пресеты): те запускаются только из образа `-full`.
+**Теги образа:** `0.12.0` и `latest` — релизы для amd64 и arm64; `main` — последний коммит, только amd64. В них схема по умолчанию с двумя путями. Те же теги с `-full` (`0.12.0-full`, `latest-full`) содержат ещё и модели [других пресетов](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#другие-пресеты): те запускаются только из образа `-full`.
 
 ## Посмотреть в работе одной командой, без API-ключа
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.11.0 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.12.0 python -m privaite verify
 ```
 
 ```text
@@ -78,15 +78,15 @@ RESULT: PASSED, every planted value was replaced before the request left.
 
 **Docker:** модель распознавания встроена в образ, поэтому он работает офлайн. `PRIVAITE_API_KEYS` — ключ, который ваш клиент отправляет в PrivAiTe (любое значение); `OPENAI_API_KEY` — ваш настоящий ключ провайдера, он остаётся в контейнере.
 ```bash
-docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.11.0
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.12.0
 ```
 
 Контейнер готов, когда `http://localhost:8400/ready` отвечает 200. В томе `privaite-state` лежат ключ и всё выученное: с ним они переживут обновление контейнера. Нужно около 1,5 ГБ памяти.
 
 **pip** (Python 3.11–3.13): тот же прокси с тем же конфигом из поставки, он пересылает в OpenAI имя любой модели.
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.11.0.tar.gz"
-curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.11.0/config/privaite.openai.yaml
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.12.0.tar.gz"
+curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.12.0/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
@@ -107,8 +107,8 @@ OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config pr
 
 Например, `onnx` в Docker:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.11.0/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
-docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.11.0-full
+curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.12.0/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
+docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.12.0-full
 ```
 
 Через pip возьмите тот же `privaite.yaml`, скачайте нужные ему модели spaCy и запустите:
@@ -133,7 +133,7 @@ gateway:
 
 Запустите контейнер только на localhost, затем выполните `ANTHROPIC_BASE_URL=http://localhost:8400 claude` (PowerShell: `$env:ANTHROPIC_BASE_URL="http://localhost:8400"; claude`):
 ```bash
-docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.11.0
+docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.12.0
 ```
 
 Поддержка Codex в бете; настройка, сканируемая поверхность и ограничения — в [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). В перехвате реальных сессий на репозитории с 24 подложенными значениями Claude Code при прямой работе отправил провайдеру 24 из 24, а Codex — 20 из 24. Через шлюз с пресетом `onnx` на маленьком примере не дошло ни одного, на большой сессии дошли 2 из 24; пресет по умолчанию, `adaptive`, там не измеряли: [замер](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
@@ -155,29 +155,29 @@ docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KE
 
 | Что | В тесте | С первого упоминания | После обучения | `minilm` перед каждым запросом |
 |---|---|---|---|---|
-| Полные имена | 385 | 55% | **96%** | 95% |
+| Полные имена | 385 | 82% | **97%** | 95% |
 | Почта и телефоны | 19 | 95% | 95% | 100% |
 | Личные документы (SSN, ITIN, паспорт, водительские права) | 40 | 78% | 78% | 95% |
 | Пароли | 6 | 33% | 83% | 83% |
-| **Всего** | 450 | **59%** | **94%** | 95% |
+| **Всего** | 450 | **82%** | **95%** | 95% |
 
-Доля значений, скрытых полностью, на тех же трёх корпусах, что и ниже. Подписи документов расширены после просмотра этого теста, поэтому с другими названиями полей ждите меньше. Шести паролей слишком мало для выводов; из 55 размеченных паролей и ключей API в четырёх корпусах (включая эти шесть) правила скрывают с первого упоминания 37.
+Доля значений, скрытых полностью, на трёх корпусах, описанных ниже. Подписи документов и правило для имён после обращения («Mr», «Dr.») добавлены после просмотра этого теста, а большинство обращений стоит в его судебных решениях, поэтому на других текстах ждите меньше: на четырёх других корпусах с первого упоминания скрывается от 24% до 71% полных имён. Шести паролей слишком мало для выводов; из 55 размеченных паролей и ключей API в четырёх корпусах (включая эти шесть) правила скрывают с первого упоминания 37.
 
-**Все размеченные идентификаторы, в сравнении с другими инструментами.** Здесь учтено и то, что режим по умолчанию намеренно не скрывает.
+**Те же данные в сравнении с другими инструментами.** В каждой строке одни и те же 450 значений.
 
-| Решение | Прямые идентификаторы, замаскированные полностью | Точность | Задержка (медиана) | Осталось в аргументах вызовов |
-|---|---|---|---|---|
-| `adaptive` (по умолчанию) | 32,4% с первого упоминания, около 51% после обучения\*\* | **94,9%** | 6 мс\*\* | не измерялось |
-| `minilm` (та же модель перед каждым запросом) | **82,9%** | 83,5% | 88 мс | **8,1%** |
-| `ultrafast` (то же, Neural Engine) | 82,7% | **85,4%** | **17 мс** | 10,8% |
-| `onnx` (включается явно) | 72,7% | 66,5% | 196 мс | 13,5% |
-| `light` | 44,8% | 64,1% | 60 мс | 56,8% |
-| Guardrail Presidio в LiteLLM\* | 65,5% | 73,6% | 60 мс | 100% |
-| LLM Guard (Anonymize) | 46,4% | 51,9% | 256 мс | н/д, библиотека |
+| Решение | Скрыто персональных данных и паролей | Точность | Задержка (медиана) |
+|---|---|---|---|
+| `adaptive` (по умолчанию) | 82% с первого упоминания, 95% после обучения\*\* | **95,1%** | **6 мс**\*\* |
+| `minilm` (та же модель перед каждым запросом) | **95%** | 83,5% | 88 мс |
+| `ultrafast` (то же, Neural Engine) | 90% | 85,4% | 17 мс |
+| `onnx` (включается явно) | **95%** | 66,5% | 196 мс |
+| `light` | 76% | 64,1% | 60 мс |
+| Guardrail Presidio в LiteLLM\* | 87% | 73,6% | 60 мс |
+| LLM Guard (Anonymize) | 71% | 51,9% | 256 мс |
 
-Макросреднее по 3 корпусам [privaite-bench](https://github.com/crp4222/privaite-bench), на которых модель PrivAiTe не обучалась: 627 англоязычных документов, размеченных их авторами, — TAB (127 судебных решений, размеченных студентами-юристами), PIILO (200 студенческих эссе, размеченных людьми) и Privy (300 синтетических API-запросов). Остальные 5 корпусов бенчмарка в таблицу не входят, потому что модель обучалась на их обучающих частях; ни одна из других систем не указывает эти 3 корпуса в своих обучающих данных. **Прямые идентификаторы** — имена, email, телефоны, номера документов, карт и счетов, секреты и адреса; идентификатор засчитывается, только если замаскирован каждый его символ. **Точность** — доля замаскированных символов, принадлежащих размеченной сущности, на TAB и Privy (PIILO размечает лишь часть своих персональных данных). **Задержка** — на документ на Apple M1 Pro, на CPU, кроме `ultrafast`. **Осталось в аргументах вызовов** — доля из 37 прямых идентификаторов в 40 JSON-записях Privy, которые всё равно доходят до провайдера, когда запись отправлена в аргументе вызова инструмента; выборка маленькая: guardrail LiteLLM не разбирает JSON аргументов, а LLM Guard — библиотека без понятия запроса. \*Распознавание у него от Presidio: первые три столбца — Presidio 2.2.364 сам по себе, в процессе, без HTTP-перехода guardrail. \*\*Измерено на другой машине (ПК с Windows), поэтому задержку можно сравнивать лишь примерно. «После обучения» — расчётная оценка для повторно отправленного текста, когда модель его уже изучила.
+Значения взяты из 3 корпусов [privaite-bench](https://github.com/crp4222/privaite-bench), на которых модель PrivAiTe не обучалась: 627 англоязычных документов, размеченных их авторами, — TAB (127 судебных решений), PIILO (200 студенческих эссе) и Privy (300 синтетических API-запросов). Значение засчитывается, только если скрыт каждый его символ. **Точность** — доля замаскированных символов, принадлежащих любой размеченной сущности, на TAB и Privy (PIILO размечает лишь часть своих персональных данных). **Задержка** — на документ на Apple M1 Pro, на CPU, кроме `ultrafast`. \*Распознавание у него от Presidio: строка — Presidio 2.2.364 сам по себе, в процессе, без HTTP-перехода guardrail; аргументы вызовов инструментов этот guardrail не читает ([измерено](https://github.com/danielabelski/PrivAiTe/blob/main/docs/comparison.md#the-tool-call-gap-measured)). \*\*Измерено на другой машине (ПК с Windows), поэтому задержку можно сравнивать лишь примерно. «После обучения» — расчётная оценка для повторно отправленного текста, когда модель его уже изучила.
 
-`onnx` и `light` измерены на 0.7.2; версии с 0.8.0 по 0.8.3 не меняют их распознавание на этих корпусах, а 0.8.4 меняет только правила секретов (код и ссылки больше не считаются секретом, больше форматов ключей) без нового прогона на них; 0.8.5 соответствует распознаванию оригинала 0.8.5 (пароль, начинающийся как вызов или переменная, снова считается секретом; управляющие символы больше не роняют запрос MiniLM; ложные срабатывания на коде убраны: обращение к члену не URL, константа не место) и добавляет исправление адаптивного обучения и сервисную команду, без нового прогона на этих корпусах; 0.9.0 добавляет правила для национальных номеров, устройств и номерных знаков, с ними и с правилами для документов, добавленными в 0.11.0, измерена только строка `adaptive`. Все 8 корпусов, 25 систем, таблицы по типам и как их перезапустить: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Подробности о модели, включая ложные срабатывания на коде: [распознавание](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
+Строка `adaptive` — версия 0.12.0; остальные посчитаны по опубликованным прогонам privaite-bench (PrivAiTe 0.8.5). Все 8 корпусов, 25 систем и все размеченные типы, включая те, что режим по умолчанию оставляет открытыми: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Подробности о модели, включая ложные срабатывания на коде: [распознавание](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
 
 ## Интеграции
 

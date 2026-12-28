@@ -213,3 +213,28 @@ async def test_surnames_initials_and_particles_need_a_leading_given_name(tmp_pat
     result = await detector.detect(text)
     assert [e.text for e in result] == found
     assert all(e.entity_type == "PERSON" and text[e.start : e.end] == e.text for e in result)
+
+
+@pytest.mark.parametrize(
+    "words, found",
+    [
+        (("Ask", "Ada", "Zorvathi", "today"), "Ada Zorvathi"),
+        (("Ada", "B.", "Zorvathi"), "Ada B. Zorvathi"),
+        (("José", "de", "la", "Quintrevan"), "José de la Quintrevan"),
+        (("Ada", "O'Zorvath"), "Ada O'Zorvath"),
+        (("Ada", "Street"), None),
+        (("Ada", "DevOps"), None),
+        (("Ada", "ZORVATHI"), None),
+        (("Ada", "zorvathi"), None),
+        (("Ada", "Zorvathi_x"), None),
+        (("Grace", "Zorvathi"), None),
+        (("Claude", "Zorvathi"), None),
+        (("Voss", "Zorvathi"), None),
+    ],
+)
+async def test_unknown_surname_after_a_given_name(tmp_path, words, found):
+    path = tmp_path / "dictionary.tsv"
+    path.write_text(NAMES + "GIVEN_NAME\tGrace\nGIVEN_NAME\tClaude\n", encoding="utf-8")
+    detector = DictionaryDetector(DictionaryDetectorConfig(enabled=True, path=str(path)))
+    await detector.initialize()
+    assert [e.text for e in await detector.detect(" ".join(words))] == ([found] if found else [])

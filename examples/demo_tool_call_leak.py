@@ -14,7 +14,7 @@ What this does, on 127.0.0.1 only (nothing leaves your machine):
    client still gets the real values back, restored in the reply.
 
 Prerequisites:
-    pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.11.0.tar.gz"
+    pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.12.0.tar.gz"
     python -m spacy download en_core_web_lg            # only for light and onnx
 
 Run:

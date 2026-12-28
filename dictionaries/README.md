@@ -11,6 +11,7 @@ is listed on purpose: these are common first names and surnames, not people.
 | `serbian_names.txt` | 2,812 | one Serbian first name or surname per line: a name entity, or a word shared by two or more people | [Wikidata](https://www.wikidata.org), by `scripts/dictionaries/fetch_serbian_names.py` | CC0 |
 | `us_surnames.txt` | 24,857 | the 20,000 most frequent US surnames, and the mostly Hispanic ones borne 200 times or more, without accents | [2010 census](https://www.census.gov/topics/population/genealogy/data/2010_surnames.html), by `scripts/dictionaries/fetch_census_names.py` | public domain |
 | `us_given_names.txt` | 5,159 | frequent US first names | 1990 census, by the same script | public domain |
+| [`ordinary_words.txt`](../privaite/data/ordinary_words.txt) | 47,263 | English and Spanish words written in lower case more often than not: an unknown word after a given name is a surname unless it is listed here | [spacy-lookups-data](https://github.com/explosion/spacy-lookups-data), by `scripts/dictionaries/build_ordinary_words.py` | MIT |
 
 Rebuild `names.tsv` with `python scripts/dictionaries/build_names.py
 dictionaries/given_names.txt dictionaries/serbian_names.txt

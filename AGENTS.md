@@ -48,11 +48,12 @@ them as invariants, not suggestions.
    when a detector's producible set is unknown) all raise at boot.
 7. **Config defaults are the safety posture, do not flip them casually.**
    The shipped configs and the image use `preset: adaptive`, the owner's decision for
-   this fork (32.4% of direct identifiers at the first mention, more once learned:
-   say so wherever the default is described), and so does a server config without a
+   this fork (82% of personal data and passwords at the first mention, 95% once learned:
+   say so wherever the default is described; never count types the preset leaves readable
+   on purpose), and so does a server config without a
    preset (`_apply_default_preset`) and both integrations, which start the learner
    with `LearnerProcess.for_policy`. Only the bare `PIIConfig()` class stays on
-   `preset: onnx` (72.7%): it starts nothing. `on_error: block`,
+   `preset: onnx` (95%): it starts nothing. `on_error: block`,
    `deanonymization.fuzzy_matching: false` (fuzzy can mis-substitute), detector
    `trust_remote_code: false`, `block_entities: []`.
 8. **An issued placeholder never equals a string already in the request.** The

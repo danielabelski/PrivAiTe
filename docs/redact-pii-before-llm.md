@@ -93,14 +93,11 @@ Pick this if several clients talk to the model, or if any of them is an agent.
 ## None of this is a guarantee
 
 Detection is statistical. PrivAiTe's default `adaptive` preset is built for speed: it
-fully masks 59% of the personal data and passwords in the test at the first mention and
-94% once its background model has learned them (an estimate; 32.4% and about 51% of every
-labeled identifier, single names and account numbers included). The `onnx` preset fully masks 72.7% of
-direct identifiers on the 3 public corpora of privaite-bench that PrivAiTe's own
-model never trained on, with the [harness open so the number can be rerun](https://github.com/crp4222/privaite-bench).
-Per type it ranges from 88% to 92% on person names, government and network IDs
-down to 64% on contacts, 62% on bank and card numbers and 9% on record numbers;
-the `minilm` preset reaches 82.9% on the same corpora. Any tool that tells you nothing gets
+fully masks 82% of the personal data and passwords in the test at the first mention and
+95% once its background model has learned them (an estimate). The `onnx` and `minilm`
+presets, which run a model before every request, mask 95% of the same data. It comes from
+the 3 public corpora of privaite-bench that PrivAiTe's own model never trained on, with the
+[harness open so the number can be rerun](https://github.com/crp4222/privaite-bench). Any tool that tells you nothing gets
 through is either not measuring or not telling you.
 
 Treat the result as pseudonymisation and transfer minimisation, not

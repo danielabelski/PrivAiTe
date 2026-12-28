@@ -31,6 +31,7 @@ The base of `onnx`, `light` and `minilm`. Handles structured PII through pattern
 | IP addresses | Regex |
 | US SSN | Regex + format validation |
 | Person names (capitalized, 2+ words) | spaCy NER, only kept if all words are capitalized |
+| Full names after a title | "Mr", "Dr.", "Sra.", "Frau", "г-жа" and the like before two or more capitalised words, each title in its own language only |
 | Person names (lowercase or single word) | Contextual regex, only after "je m'appelle X", "my name is X", "ich heiße X", "Nom: X", etc. A cue that only means "I am" ("je suis", "I'm") additionally requires a capitalized name |
 | Dates (FR/DE) | Custom regex, "15 mars 1987", "3. März 1990", under a French or German configuration |
 | Structured secrets (0.5.0) | PrivAiTe patterns for credential assignments, URI passwords and Authorization bearer values |
@@ -150,18 +151,18 @@ Neither is perfect alone:
 
 ## Presets
 
-| Preset | What runs | Direct identifiers\* | Precision | Latency | Secrets |
+| Preset | What runs | Personal data and passwords\* | Precision | Latency | Secrets |
 |--------|-----------|----------|-----------------|---------|---------|
-| `adaptive` (default) | Rules, name dictionary and learned values; PrivAiTe MiniLM in the background | 32.4% at the first mention, about 51% once learned\*\* | **94.9%** | 6 ms\*\* | known formats at once, others once learned |
-| `onnx` | Presidio + Privacy Filter | 72.7% | 66.5% | 196 ms | **yes** |
-| `light` | Presidio + built-in rules | 44.8% | 64.1% | 60 ms | structured formats |
-| `max` | onnx + GLiNER | 82.0% | 49.7% | 447 ms | **yes** |
-| `minilm` | Presidio + PrivAiTe MiniLM on CPU, before every request | **82.9%** | 83.5% | 88 ms | yes, weaker in code (below) |
-| `ultrafast` | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 82.7% | **85.4%** | **17 ms** | yes, weaker in code (below) |
+| `adaptive` (default) | Rules, name dictionary and learned values; PrivAiTe MiniLM in the background | 82% at the first mention, 95% once learned\*\* | **95.1%** | 6 ms\*\* | known formats at once, others once learned |
+| `onnx` | Presidio + Privacy Filter | **95%** | 66.5% | 196 ms | **yes** |
+| `light` | Presidio + built-in rules | 76% | 64.1% | 60 ms | structured formats |
+| `max` | onnx + GLiNER | **99%** | 49.7% | 447 ms | **yes** |
+| `minilm` | Presidio + PrivAiTe MiniLM on CPU, before every request | **95%** | 83.5% | 88 ms | yes, weaker in code (below) |
+| `ultrafast` | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 90% | **85.4%** | **17 ms** | yes, weaker in code (below) |
 
-\*\*Measured on another machine, so compare the latency only roughly; "once learned" is a calculated estimate for text sent again. `adaptive` learns names, secrets and street addresses only: single names, unlabeled dates and other context-only types are not masked, and they count here as missed ([what it does](configuration.md#adaptive-preset-the-default)).
+\*\*Measured on another machine, so compare the latency only roughly; "once learned" is a calculated estimate for text sent again. `adaptive` learns names, secrets and street addresses only: single names, unlabeled dates and other context-only types are not masked on purpose, and they are not counted here ([what it does](configuration.md#adaptive-preset-the-default)).
 
-\*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
+\*Share of 450 full names, emails, phone numbers, personal documents and passwords fully masked, on the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `adaptive` is 0.12.0; the other rows are computed from the published runs of 0.8.5. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
 
 **`onnx`** combines contextual recognition with structured rules. **`light`** uses Presidio and the same structured-secret rules; it has no contextual Privacy Filter model, and needs no model download beyond the spaCy language models. It misses names that no cue introduces when the text is not in the first configured language.
 
@@ -186,14 +187,13 @@ Measured through PrivAiTe's engine on the 3 corpora of
 trained on: TAB, PIILO and Privy, 627 English documents (CPU threads 8, Apple
 M1 Pro):
 
-| Preset | Direct identifiers fully masked | Precision | Median per document | Per 1,000 characters |
+| Preset | Personal data and passwords masked | Precision | Median per document | Per 1,000 characters |
 |---|---|---|---|---|
-| `onnx` | 72.7% | 66.5% | 196 ms | 128 ms |
-| `minilm` | **82.9%** | 83.5% | 88 ms | 49 ms |
-| `ultrafast` | 82.7% | **85.4%** | **17 ms** | **11 ms** |
+| `onnx` | **95%** | 66.5% | 196 ms | 128 ms |
+| `minilm` | **95%** | 83.5% | 88 ms | 49 ms |
+| `ultrafast` | 90% | **85.4%** | **17 ms** | **11 ms** |
 
-Direct identifiers are names, emails, phone numbers, IDs, card and account
-numbers, secrets and addresses. The model trained on the train splits of the
+Counted are full names, emails, phone numbers, personal documents and passwords. The model trained on the train splits of the
 benchmark's 5 other corpora (Nemotron-PII, OpenPII, both Gretel sets and MAPA),
 so its scores there are left out. The latencies are the published
 privaite-bench runs. The model card gives its scores on nine test sets from
@@ -221,8 +221,7 @@ What changes in practice:
 - **`ultrafast` without spaCy.** Presidio runs on blank spaCy pipelines: its
   patterns and PrivAiTe's recognizers still fire, spaCy's named entities do
   not, so a name with no cue around it is the model's alone. On this benchmark
-  that costs little (82.7% against 82.9% of direct identifiers) and raises precision
-  (85.4% against 83.5%).
+  that costs full names (89% against 95%) and raises precision (85.4% against 83.5%).
 - **Whole words.** The model labels pieces of words and sometimes starts a name
   on the second piece (`H` + `ello Marie`) or stops one piece short; the span
   then takes the whole word, so no fragment of a name reaches the provider.

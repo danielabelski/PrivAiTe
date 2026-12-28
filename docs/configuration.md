@@ -149,11 +149,11 @@ docker run -d -p 8400:8400 \
   -v privaite-state:/state \
   -e PRIVAITE_API_KEYS=change-me \
   -v $PWD/privaite.yaml:/app/config/privaite.yaml:ro \
-  ghcr.io/danielabelski/privaite:0.11.0
+  ghcr.io/danielabelski/privaite:0.12.0
 ```
 
 The image contains the default `adaptive` preset only. For `preset: onnx` or
-`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.11.0-full`), about
+`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.12.0-full`), about
 4 GB on disk: from the default image they refuse to start and name the missing
 spaCy models. To build it yourself: `docker build --target full .`
 
@@ -1034,7 +1034,9 @@ adjacent dictionary words ("Petar Jovic"), so a list of first names and
 surnames masks full names without masking a lone word that is also a name;
 an entry of several words counts all its words. A run that a `GIVEN_NAME` opens may
 also hold `SURNAME` words, one or two initials and the particles `de`, `del`,
-`de la`, `de los` and `de las`; a `SURNAME` anywhere else is ignored. Set `person_min_words: 1` for a
+`de la`, `de los` and `de las`; a `SURNAME` anywhere else is ignored. A capitalised word that is in no list counts as a
+surname right after a `GIVEN_NAME`, unless one of the two is an ordinary English or Spanish
+word (`privaite/data/ordinary_words.txt`: "Grace Period", "Elizabeth Street"). Set `person_min_words: 1` for a
 list of people that must always be masked. The file is read at startup, which
 fails on a missing, empty or invalid file without echoing its content.
 The `adaptive` preset uses the ready-made `privaite/data/names.tsv` (in the image also

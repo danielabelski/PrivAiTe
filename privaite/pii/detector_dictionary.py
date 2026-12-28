@@ -4,6 +4,7 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from itertools import dropwhile
+from pathlib import Path
 
 import ahocorasick
 
@@ -23,8 +24,10 @@ def _word_character(char: str) -> bool:
 
 _GAP = re.compile(r"[ \t]{1,3}")
 _NAME_GAP = re.compile(
-    r"[ \t]{1,3}(?:(?:[A-Z]\.?[ \t]{1,3}){1,2}|(?:de|del|de la|de los|de las)[ \t]{1,3})?"
+    r"[ \t]{1,3}(?:(?:[A-Z]\.?[ \t]{1,3}){1,2}|(?:de la|de los|de las|del|de)[ \t]{1,3})?"
 )
+_WORD = re.compile(r"[^\W\d_]+(?:['’‑-][^\W\d_]+)*(?![\w'’‑-])")
+_ORDINARY_WORDS = Path(__file__).resolve().parents[1] / "data" / "ordinary_words.txt"
 _TYPES = frozenset({"PERSON", "GIVEN_NAME", "SURNAME", "LOCATION"})
 # One character for one, so offsets survive. Latin only: й is not и.
 _WITHOUT_ACCENT = {
@@ -62,6 +65,7 @@ class DictionaryDetector(PIIDetector):
     def __init__(self, config: DictionaryDetectorConfig) -> None:
         self.config = config
         self._index = None
+        self._ordinary: frozenset[str] = frozenset()
 
     @property
     def name(self) -> str:
@@ -91,6 +95,7 @@ class DictionaryDetector(PIIDetector):
             index.make_automaton()
         except (OSError, UnicodeError, ValueError):
             raise ValueError("Dictionary detector: missing, empty or invalid UTF-8 TSV") from None
+        self._ordinary = frozenset(_ORDINARY_WORDS.read_text(encoding="utf-8").split())
         self._index = index
 
     async def detect(self, text: str, language: str = "en") -> list[PIIEntity]:
@@ -123,8 +128,30 @@ class DictionaryDetector(PIIDetector):
                     continue
                 entities.append(PIIEntity(entity_type, text[start:end], start, end, 1.0, self.name))
         people = sorted((e for e in entities if e.entity_type != "LOCATION"), key=_span_order)
+        people = sorted(people + self._unknown_surnames(text, people), key=_span_order)
         others = [e for e in entities if e.entity_type == "LOCATION"]
         return sorted(others + self._person_runs(text, people), key=_span_order)
+
+    def _unknown_surnames(self, text: str, people: list[PIIEntity]) -> list[PIIEntity]:
+        """The capitalised word after a given name, when neither is an ordinary word."""
+        found = []
+        for e in people:
+            if (
+                e.entity_type != "GIVEN_NAME"
+                or not e.text.istitle()
+                or e.text.casefold() in self._ordinary
+            ):
+                continue
+            gap = _NAME_GAP.match(text, e.end)
+            word = _WORD.match(text, gap.end()) if gap else None
+            if (
+                word
+                and len(word[0]) > 2
+                and word[0].replace("’", "'").istitle()
+                and word[0].casefold() not in self._ordinary
+            ):
+                found.append(PIIEntity("SURNAME", word[0], *word.span(), 1.0, self.name))
+        return found
 
     def _person_runs(self, text: str, people: list[PIIEntity]) -> list[PIIEntity]:
         """Runs of plain name words, and runs that a given name opens: only those may

@@ -10,7 +10,7 @@ yet implemented).
 ## Install
 
 1. Install this fork's `privaite` in the same environment (or image) as LiteLLM:
-   `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.11.0.tar.gz"`.
+   `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.12.0.tar.gz"`.
    A plain `pip install privaite` is the original project, not this fork.
 2. Put `privaite_guardrail.py` next to your `config.yaml`.
 3. Reference it by dot-notation in `config.yaml`:

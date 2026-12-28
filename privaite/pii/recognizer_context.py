@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 from presidio_analyzer import EntityRecognizer, RecognizerResult
 from presidio_analyzer.nlp_engine import NlpArtifacts
@@ -65,6 +66,36 @@ _FORM_FIELD = {
     "pt": r"Nome|Denunciante",
     "nl": r"Naam",
 }
+
+# A title before two or more capitalised words announces a full name.
+_TITLE = {
+    "fr": "Mme Mlle Dr Monsieur Madame Mademoiselle Docteur Professeur",
+    "en": "Mr Mrs Ms Mx Dr Prof Miss Sir Madam Doctor Professor",
+    "de": "Dr Prof Herr Herrn Frau",
+    "es": "Sr Sra Srta Dr Dra Dña Lic Don Doña don doña Señor Señora señor señora",
+    "it": "Sig Dott Avv Dott.ssa Sig.ra Signor Signora signor signora",
+    "pt": "Sr Sra Dr Dra Senhor Senhora senhor senhora Dona",
+    "nl": "Dhr dhr Mevr mevr Dr Meneer meneer Mevrouw mevrouw",
+    "ru": "Г-н г-н Г-жа г-жа Господин господин Госпожа госпожа",
+}
+_NAME_WORD = r"(?:[^\W\d_a-zß-öø-ÿа-яё][\w'-]*[^\W\d_]|[^\W\d_a-zß-öø-ÿа-яё]\.)"
+_PARTICLE = r"(?:(?:de[ ]la|de[ ]los|de|del|da|dos|di|van[ ]der|van[ ]den|van|von|bin|al)[ \t]+)?"
+_TITLED_NAME = re.compile(
+    rf"\.?[ \t]{{1,3}}(?P<name>{_NAME_WORD}(?:[ \t]{{1,3}}{_PARTICLE}{_NAME_WORD}){{1,4}})"
+)
+
+
+def _titled_names(text: str, titles: tuple[str, ...]) -> Iterator[tuple[int, int]]:
+    for title in titles:
+        at = text.find(title)
+        while at >= 0:
+            end = at + len(title)
+            if not (at and (text[at - 1].isalnum() or text[at - 1] in "_.-")):
+                match = _TITLED_NAME.match(text, end)
+                if match:
+                    yield match.span("name")
+            at = text.find(title, end)
+
 
 _LANGUAGES = frozenset(_INTRO_STRONG) | frozenset(_ALIAS) | frozenset(_FORM_FIELD)
 
@@ -221,6 +252,7 @@ class ContextualNameRecognizer(EntityRecognizer):
             name="ContextualNameRecognizer",
         )
         self._compiled = NAME_PATTERNS.for_language(supported_language)
+        self._titles = tuple(_TITLE.get(supported_language, "").split())
 
     def load(self) -> None:
         pass
@@ -249,5 +281,8 @@ class ContextualNameRecognizer(EntityRecognizer):
                         score=0.9,
                     )
                 )
+
+        for start, end in _titled_names(normalized, self._titles):
+            results.append(RecognizerResult("PERSON", start, end, 0.9))
 
         return results

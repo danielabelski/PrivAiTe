@@ -55,12 +55,12 @@ All of it is on without any setting: the first start creates the key, the databa
 
 **Do not mix the two projects.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` on Docker Hub and the Open WebUI hub listing are the original, without these changes. The fork is not on PyPI or Docker Hub. Its versions are its own from 0.9.0 on, so the same number in both projects does not mean the same code. Report problems with the fork in [its issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Image tags:** `0.11.0` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only. They contain the default two-path scheme. The same tags with `-full` (`0.11.0-full`, `latest-full`) also contain the models of the [other presets](https://github.com/danielabelski/PrivAiTe#other-presets), which start only from a `-full` image.
+**Image tags:** `0.12.0` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only. They contain the default two-path scheme. The same tags with `-full` (`0.12.0-full`, `latest-full`) also contain the models of the [other presets](https://github.com/danielabelski/PrivAiTe#other-presets), which start only from a `-full` image.
 
 ## See it work in one command, no API key
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.11.0 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.12.0 python -m privaite verify
 ```
 
 ```text
@@ -78,15 +78,15 @@ It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request
 
 **Docker:** the detection model is baked in, so it runs offline. `PRIVAITE_API_KEYS` is the key your client sends to PrivAiTe (pick any value); `OPENAI_API_KEY` is your real provider key, which stays in the container.
 ```bash
-docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.11.0
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.12.0
 ```
 
 The container is ready when `http://localhost:8400/ready` answers 200. The `privaite-state` volume holds the key and everything learned, so both survive an upgrade of the container. It needs about 1.5 GB of memory.
 
 **pip** (Python 3.11 to 3.13): the same proxy with the same shipped config, which forwards any model name to OpenAI.
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.11.0.tar.gz"
-curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.11.0/config/privaite.openai.yaml
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.12.0.tar.gz"
+curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.12.0/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
@@ -107,8 +107,8 @@ The default two-path scheme needs no setting. Everything else is one line in the
 
 For example `onnx`, in Docker:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.11.0/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
-docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.11.0-full
+curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.12.0/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
+docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.12.0-full
 ```
 
 With pip, take the same `privaite.yaml`, download the spaCy models it needs, then start:
@@ -133,7 +133,7 @@ gateway:
 
 Start it on localhost only, then run `ANTHROPIC_BASE_URL=http://localhost:8400 claude` (PowerShell: `$env:ANTHROPIC_BASE_URL="http://localhost:8400"; claude`):
 ```bash
-docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.11.0
+docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.12.0
 ```
 
 Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). In wire-level captures of real sessions on a repository with 24 planted values, Claude Code sent 24 of 24 to its provider and Codex 20 of 24 when run directly. Through the gateway with the `onnx` preset, none reached it on the small fixture and 2 of 24 did on a larger session; the default `adaptive` preset was not measured there: [the measurement](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
@@ -155,29 +155,29 @@ Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md
 
 | What | In the test | At the first mention | Once learned | `minilm` before every request |
 |---|---|---|---|---|
-| Full names | 385 | 55% | **96%** | 95% |
+| Full names | 385 | 82% | **97%** | 95% |
 | Emails and phone numbers | 19 | 95% | 95% | 100% |
 | Personal documents (SSN, ITIN, passport, driver's licence) | 40 | 78% | 78% | 95% |
 | Passwords | 6 | 33% | 83% | 83% |
-| **All** | 450 | **59%** | **94%** | 95% |
+| **All** | 450 | **82%** | **95%** | 95% |
 
-Share of values masked in full, on the same three corpora as below. The document labels were extended after looking at this test, so expect less on other field names. Six passwords are too few to conclude from; on 55 labeled passwords and API keys of four corpora (these six included), the rules mask 37 at the first mention.
+Share of values masked in full, on the three corpora described below. The document labels and the title rule for names ("Mr", "Dr.") were added after looking at this test, and most titles stand in its court judgments, so expect less on other text: on four other corpora 24% to 71% of full names are masked at the first mention. Six passwords are too few to conclude from; on 55 labeled passwords and API keys of four corpora (these six included), the rules mask 37 at the first mention.
 
-**Every labeled identifier, compared with other tools.** This one also counts what the default preset leaves readable.
+**The same data, compared with other tools.** The same 450 values for every row.
 
-| Solution | Direct identifiers fully masked | Precision | Latency (median) | Left in tool-call arguments |
-|---|---|---|---|---|
-| `adaptive` (default) | 32.4% at the first mention, about 51% once learned\*\* | **94.9%** | 6 ms\*\* | not measured |
-| `minilm` (the same model before every request) | **82.9%** | 83.5% | 88 ms | **8.1%** |
-| `ultrafast` (the same, Neural Engine) | 82.7% | **85.4%** | **17 ms** | 10.8% |
-| `onnx` (opt-in) | 72.7% | 66.5% | 196 ms | 13.5% |
-| `light` | 44.8% | 64.1% | 60 ms | 56.8% |
-| LiteLLM Presidio guardrail\* | 65.5% | 73.6% | 60 ms | 100% |
-| LLM Guard (Anonymize) | 46.4% | 51.9% | 256 ms | n/a, library |
+| Solution | Personal data and passwords masked | Precision | Latency (median) |
+|---|---|---|---|
+| `adaptive` (default) | 82% at the first mention, 95% once learned\*\* | **95.1%** | **6 ms**\*\* |
+| `minilm` (the same model before every request) | **95%** | 83.5% | 88 ms |
+| `ultrafast` (the same, Neural Engine) | 90% | 85.4% | 17 ms |
+| `onnx` (opt-in) | **95%** | 66.5% | 196 ms |
+| `light` | 76% | 64.1% | 60 ms |
+| LiteLLM Presidio guardrail\* | 87% | 73.6% | 60 ms |
+| LLM Guard (Anonymize) | 71% | 51.9% | 256 ms |
 
-Macro average over the 3 corpora of [privaite-bench](https://github.com/crp4222/privaite-bench) that PrivAiTe's model never trained on, 627 English documents labeled by their authors: TAB (127 court judgments labeled by law students), PIILO (200 student essays labeled by humans) and Privy (300 synthetic API payloads). The benchmark's 5 other corpora are left out of this table because the model trained on their train splits; none of the other systems lists these 3 in its training data. **Direct identifiers** are names, emails, phone numbers, ID, card and account numbers, secrets and addresses; one counts only when every character of it is masked. **Precision** is the share of masked characters that belong to a labeled entity, on TAB and Privy (PIILO labels only part of its personal data). **Latency** is per document on an Apple M1 Pro, on CPU except `ultrafast`. **Left in tool-call arguments** is the share of the 37 direct identifiers in Privy's 40 JSON records that still reach the provider when the record is sent inside a tool-call argument, a small sample: LiteLLM's guardrail does not parse tool-call JSON, and LLM Guard is a library with no notion of a request. \*Its detection is Presidio's: the first three columns are Presidio 2.2.364 alone, in-process, without the guardrail's HTTP hop. \*\*Measured on another machine (a Windows PC), so compare the latency only roughly. "Once learned" is a calculated estimate for text sent again after the model has studied it.
+The values come from the 3 corpora of [privaite-bench](https://github.com/crp4222/privaite-bench) that PrivAiTe's model never trained on, 627 English documents labeled by their authors: TAB (127 court judgments), PIILO (200 student essays) and Privy (300 synthetic API payloads). A value counts only when every character of it is masked. **Precision** is the share of masked characters that belong to any labeled entity, on TAB and Privy (PIILO labels only part of its personal data). **Latency** is per document on an Apple M1 Pro, on CPU except `ultrafast`. \*Its detection is Presidio's: the row is Presidio 2.2.364 alone, in-process, without the guardrail's HTTP hop; the guardrail also does not read tool-call arguments ([measured](https://github.com/danielabelski/PrivAiTe/blob/main/docs/comparison.md#the-tool-call-gap-measured)). \*\*Measured on another machine (a Windows PC), so compare the latency only roughly. "Once learned" is a calculated estimate for text sent again after the model has studied it.
 
-`onnx` and `light` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them; 0.8.5 matches the original 0.8.5 detection (a password that starts like a call or a variable is reported again, MiniLM control characters no longer fail a request, and code false positives are gone: a member access is not a URL, a constant is not a place) and adds the adaptive learning fix and a maintenance command, without a new run on these corpora; 0.9.0 adds rules for national numbers, devices and plates, and only the `adaptive` row was measured with them and with the document rules added in 0.11.0. All 8 corpora, 25 systems, per-type tables and how to rerun them: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
+The `adaptive` row is 0.12.0; the other rows are computed from the published privaite-bench runs (PrivAiTe 0.8.5). All 8 corpora, 25 systems and every labeled type, also the ones the default preset leaves readable: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
 
 ## Integrations
 
