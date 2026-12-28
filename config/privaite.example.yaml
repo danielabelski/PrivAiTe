@@ -137,19 +137,17 @@ pii:
   anonymization:
     method: "placeholder"
     faker_locale: ["fr_FR", "en_US"]
-    # Per-type overrides of the method above. BOTH are irreversible on purpose:
-    # a masked card and a redacted secret never enter the reversible map, so they
-    # are NOT restored in the reply (the provider sees "****************" or
-    # "[SECRET]" and so do you). Every other type keeps the reversible
-    # "placeholder" method and does come back. Delete this block, or set these
-    # types to "placeholder", if you would rather have them restored.
-    # Documented at docs/configuration.md#entity-overrides-per-type-methods.
+    # Per-type override of the method above, irreversible: a masked card never enters the
+    # reversible map, so it is NOT restored in the reply (the provider sees
+    # "****************" and so do you). Every other type, secrets included, keeps the
+    # "placeholder" method and does come back. To destroy secrets instead, add
+    #   SECRET:
+    #     method: "redact"
+    # The trade-off: docs/configuration.md#entity-overrides-per-type-methods.
     entity_overrides:
       CREDIT_CARD:
         method: "mask"
         masking_char: "*"
-      SECRET:
-        method: "redact"
 
   deanonymization:
     enabled: true

@@ -184,7 +184,7 @@ async def test_numeric_json_value_with_pii_is_masked():
     out, _ = await engine.process_request(messages)
     parsed = json.loads(out[0]["tool_calls"][0]["function"]["arguments"])
 
-    assert parsed["card"] == "<CREDIT_CARD_PVT_1>"  # detected in the number, masked
+    assert parsed["card"] == "*" * 16  # detected in the number, masked
     assert parsed["qty"] == 2  # ordinary number keeps its int type
     assert "4111111111111111" not in out[0]["tool_calls"][0]["function"]["arguments"]
 

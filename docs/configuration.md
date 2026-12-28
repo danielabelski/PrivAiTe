@@ -22,9 +22,8 @@ pii:
   preset: adaptive    # or "onnx": a large model before every request, no learning
 ```
 
-With that file every detected type gets a reversible placeholder. The shipped
-configs add two per-type exceptions on top, a masked `CREDIT_CARD` and a redacted
-`SECRET`: see [entity overrides](#entity-overrides-per-type-methods).
+With that file every detected type gets a reversible placeholder, except a card
+number, which is masked for good: see [entity overrides](#entity-overrides-per-type-methods).
 
 ## Unknown keys fail at boot
 
@@ -150,11 +149,11 @@ docker run -d -p 8400:8400 \
   -v privaite-state:/state \
   -e PRIVAITE_API_KEYS=change-me \
   -v $PWD/privaite.yaml:/app/config/privaite.yaml:ro \
-  ghcr.io/danielabelski/privaite:0.10.1
+  ghcr.io/danielabelski/privaite:0.11.0
 ```
 
 The image contains the default `adaptive` preset only. For `preset: onnx` or
-`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.10.1-full`), about
+`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.11.0-full`), about
 4 GB on disk: from the default image they refuse to start and name the missing
 spaCy models. To build it yourself: `docker build --target full .`
 
@@ -239,8 +238,8 @@ over-broad spans remain possible.
 ## Entity overrides (per-type methods)
 
 `anonymization.method` is the default for every type; `entity_overrides` changes
-it for named types. **Both shipped configs use this, and it is the one place
-where PrivAiTe is deliberately not reversible:**
+it for named types. **Card numbers are masked for good in every config since 0.11.0**,
+yours included, as if it contained this block:
 
 ```yaml
 pii:
@@ -250,24 +249,33 @@ pii:
       CREDIT_CARD:
         method: "mask"       # ****************, irreversible
         masking_char: "*"
+```
+
+Concretely: a card number detected in your request is
+destroyed on the way out, the provider sees `****************`, and the reply comes back
+with that stand-in still in place. Every other type, secrets included, gets a reversible
+placeholder and does come back.
+
+An agent can therefore neither use a card number nor write it back: a file it rewrites
+gets the asterisks, test cards included, and so does another number that has the prefix,
+the length and the check digit of a card. If your agent has to handle such numbers, set
+`CREDIT_CARD` to `method: "placeholder"`.
+
+**Secrets are restored by default since 0.11.0**; before, the shipped configs redacted
+them. An agent can now use a password from your prompt or from a file, and a false match in
+a file it rewrites does no damage. The price: a secret is restored in tool calls too, so a
+command that a poisoned page or file talked the model into can carry it off your machine.
+If that risk weighs more for you, destroy them:
+
+```yaml
+pii:
+  anonymization:
+    entity_overrides:
       SECRET:
         method: "redact"     # [SECRET], irreversible
 ```
 
-That block is what ships in `config/privaite.example.yaml` and
-`config/privaite.openai.yaml`, and the Docker image picks one of those two when
-you do not mount your own config, so **the documented Docker quickstart runs
-with card numbers masked and secrets redacted**. Concretely: a card number or a
-secret detected in your request is destroyed on the way out, the provider sees
-`****************` or `[SECRET]`, and the reply comes back with that stand-in
-still in place. It is never restored, because the original was never kept. Every
-other type keeps the reversible `placeholder` method and does come back.
-
-This is the safer default for the two types whose leak is worst, and it is a
-choice, not a law. Delete the `entity_overrides` block (or set those types to
-`placeholder`) if you would rather have card numbers and secrets restored in the
-reply; keep it, or extend it to more types, if you would rather they never come
-back at all. Each override takes `method` (`placeholder`, `fake_replacement`,
+Each override takes `method` (`placeholder`, `fake_replacement`,
 `redact`, `mask`) and, for `mask`, `masking_char`.
 
 An agent CLI that edits files writes a redacted value back as `[SECRET]`: what
@@ -760,8 +768,9 @@ first language's spaCy NER.
 
 On top of Presidio's own recognizers, PrivAiTe registers a few of its own:
 contextual names, contextual locations, structured secrets, dates, device
-identifiers (`IMEI`, `ICCID`), licence plates (`LICENSE_PLATE`), street addresses (`LOCATION`) and national
-identity numbers (`GOV_ID`). Two things about them are worth knowing, because
+identifiers (`IMEI`, `ICCID`), licence plates (`LICENSE_PLATE`), street addresses (`LOCATION`), national
+identity numbers (`GOV_ID`), and documents and birth dates behind their label (`GOV_ID`,
+`DATE_OF_BIRTH`). Two things about them are worth knowing, because
 neither is obvious from the config:
 
 **The `entities` allowlist does not scope them.** It scopes Presidio's own
@@ -792,7 +801,8 @@ pii:
 Accepted names: `ContextualNameRecognizer`, `FrenchDateRecognizer`,
 `ContextualLocationRecognizer`, `StructuredSecretRecognizer`,
 `DeviceIdentifierRecognizer`, `LicensePlateRecognizer`,
-`GovernmentIdRecognizer`, `StreetAddressRecognizer`. The list is empty by default, so secret and
+`GovernmentIdRecognizer`, `PersonalDetailRecognizer`, `SecretPhraseRecognizer`,
+`StreetAddressRecognizer`. The list is empty by default, so secret and
 contextual detection keep working unless you say otherwise. Disabling one also narrows what `block_entities` considers
 enforceable, so a rule that only that recognizer could satisfy is refused at
 boot rather than never firing. An unrecognized name is refused when the config

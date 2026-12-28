@@ -369,19 +369,14 @@ on the machine.
   different values in a later request, so a recalled placeholder may be
   ambiguous even when its number exists in the current map. A global lookup
   by placeholder number would not resolve that ambiguity.
-- **A redacted value is written back as `[SECRET]`.** The shipped configs
-  redact `SECRET` for good ([entity overrides](configuration.md#entity-overrides-per-type-methods)):
-  the model reads `[SECRET]`, and when it rewrites that text it writes
-  `[SECRET]` into the file. For a real secret that is the point, the agent can
-  neither use it nor send it anywhere. For a detection that is wrong (a bare commit
-  hash; pinned actions and image digests are let through since 0.8.5), the file
-  is damaged. Setting `SECRET` to `placeholder`
-  makes such an error harmless, since the value is restored in the reply and
-  in tool-call arguments. The price: a real secret is restored in tool calls
-  too, so a command the model was tricked into writing can carry it off the
-  machine. Exempt the values you know are not secrets with
-  [`pii.allow_list`](configuration.md#allowing-known-non-pii-values),
-  and keep `redact` unless those errors cost you more than that risk.
+- **Secrets come back in tool calls.** The shipped configs give `SECRET` a reversible
+  placeholder ([entity overrides](configuration.md#entity-overrides-per-type-methods)), so
+  the agent can run a command with a password the provider never saw, and a wrong detection
+  in a file it rewrites does no damage. The price: a command the model was tricked into
+  writing can carry a real secret off the machine. With `SECRET` set to `redact` the agent
+  can neither use a secret nor send it anywhere, but it writes `[SECRET]` into the
+  files it edits, wrong detections included. Exempt the values you know are not secrets with
+  [`pii.allow_list`](configuration.md#allowing-known-non-pii-values).
 - **Absolute file paths can be scrubbed as URLs.** A path inside tool-call
   input may be replaced by a URL placeholder, so the provider sees a mangled
   path in the echoed tool history. The local tool loop keeps working on the

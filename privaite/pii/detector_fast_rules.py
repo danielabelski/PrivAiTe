@@ -22,6 +22,7 @@ from privaite.pii.detector_base import PIIDetector
 from privaite.pii.detector_presidio import (
     _use_bundled_suffix_list,
     build_recognizers,
+    is_fraction,
     not_cards,
 )
 from privaite.pii.entity import PIIEntity
@@ -104,6 +105,8 @@ class FastRulesDetector(PIIDetector):
                     "ContextualNameRecognizer",
                     "DeviceIdentifierRecognizer",
                     "LicensePlateRecognizer",
+                    "PersonalDetailRecognizer",
+                    "SecretPhraseRecognizer",
                     "StreetAddressRecognizer",
                 }:
                     continue
@@ -145,6 +148,8 @@ class FastRulesDetector(PIIDetector):
                 "DeviceIdentifierRecognizer",
                 "LicensePlateRecognizer",
                 "GovernmentIdRecognizer",
+                "PersonalDetailRecognizer",
+                "SecretPhraseRecognizer",
                 "StreetAddressRecognizer",
                 "CustomPatternRecognizer",
             }
@@ -157,6 +162,10 @@ class FastRulesDetector(PIIDetector):
                     "SECRET",
                     "PERSON",
                 }:
+                    continue
+                if recognizer.name == "CreditCardRecognizer" and is_fraction(
+                    text, match.start, match.end
+                ):
                     continue
                 matches.append((recognizer.name, match))
         imeis = not_cards(text, matches, self._custom_patterns)

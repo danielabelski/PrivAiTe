@@ -2,9 +2,9 @@
 title: PrivAiTe PII Anonymizer
 author: crp4222, danielabelski
 author_url: https://github.com/danielabelski/PrivAiTe
-version: 0.1.27
+version: 0.1.28
 required_open_webui_version: 0.5.0
-requirements: privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz
+requirements: privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.11.0.tar.gz
 description: Anonymize or block PII (text, tool calls, multimodal) before it reaches the provider.
 """
 

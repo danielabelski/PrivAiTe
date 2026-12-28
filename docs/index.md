@@ -25,15 +25,15 @@ OPENAI_API_KEY=sk-demo-fake000
 DB_PASSWORD=demo-pass-4821
 ADMIN_EMAIL=marie@example.com
 # the provider receives:
-OPENAI_API_KEY=[SECRET]
-DB_PASSWORD=[SECRET]
+OPENAI_API_KEY=<SECRET_PVT_1>
+DB_PASSWORD=<SECRET_PVT_2>
 ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 ```
 
 That is real engine output with the shipped config, not a mock-up. In the reply,
-`<EMAIL_ADDRESS_PVT_1>` becomes the real address again, streaming included.
-`[SECRET]` does not come back: the shipped configs redact secrets and mask card
-numbers for good
+every placeholder becomes the real value again, streaming included, so the agent can use
+a password it never showed the provider. Only card numbers are masked for good; `SECRET`
+can be set to `redact` to destroy secrets too
 ([entity overrides](configuration.md#entity-overrides-per-type-methods)).
 Detection runs locally and is best-effort, not a guarantee: the
 [threat model](threat-model.md) says what it does not cover.
@@ -41,7 +41,7 @@ Detection runs locally and is best-effort, not a guarantee: the
 ## See it work in one command, no API key
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.10.1 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.11.0 python -m privaite verify
 ```
 
 It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request
@@ -95,11 +95,9 @@ also read exactly what it sends.
   only a chat box.
 - **Zero telemetry.** Detection runs on your machine. PrivAiTe does not call
   home, and there is no hosted dashboard collecting your traffic.
-- **Reversible by design, with two deliberate exceptions.** You get the real
-  values back, so the output stays usable. The exceptions are in both shipped
-  configs: card numbers are masked and secrets are redacted, which is
-  irreversible on purpose, so those two are never restored. It is a per-type
-  setting you can change
+- **Reversible by design, with one exception.** You get the real values back, so the
+  output stays usable. Card numbers are masked by default, which is
+  irreversible, so they are never restored. It is a per-type setting you can change
   ([entity overrides](configuration.md#entity-overrides-per-type-methods)).
 - **Drop-in.** Swap one base URL. It works with any OpenAI-compatible client.
 
@@ -172,13 +170,13 @@ This is a fork of [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe); the c
 Docker, model baked in, runs offline:
 
 ```bash
-docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.10.1
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.11.0
 ```
 
 Or pip:
 
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz"
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.11.0.tar.gz"
 ```
 
 Then point your client at `http://localhost:8400/v1` with the key you chose. The

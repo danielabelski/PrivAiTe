@@ -8,7 +8,7 @@ from presidio_analyzer.nlp_engine import NlpArtifacts
 
 from privaite.pii.boundaries import ENV_LINE_PREFIX
 from privaite.pii.cache import DetectionCache
-from privaite.pii.recognizer_base import RegexSpanRecognizer, SpanSpec
+from privaite.pii.recognizer_base import RegexSpanRecognizer, SpanSpec, match_at_words
 from privaite.pii.recognizer_gitleaks import curated_gitleaks_catalog
 
 # Deliberately explicit field names: a generic "key" or an entropy threshold
@@ -82,6 +82,11 @@ _KNOWN_KEY = (
     r"|nvapi-[A-Za-z0-9_-]{64}"
     r"|npm_[A-Za-z0-9]{36}"
     r"|pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}"
+    r"|pplx-[A-Za-z0-9]{48}"
+    r"|xai-[A-Za-z0-9]{70,}"
+    r"|r8_[A-Za-z0-9]{37}"
+    r"|sbp_[a-f0-9]{40}"
+    r"|sb_secret_[A-Za-z0-9_-]{20,}"
     r")(?![A-Za-z0-9_-])"
 )
 # A private key travels as an armored block. The whole block is the value, armor
@@ -202,6 +207,86 @@ _PROSE_WORD = (
     r"est|et|ou|pour|le|la|les|un|une|de|du|des|valeur|doit|requis|requise)"
     r"[.,;:!?)]*" + _VALUE_END
 )
+# The rules below are tried only where one of their words stands, so a text without the
+# word costs one search. A field called token, secret, credential or auth holds a cursor
+# or a name as often as a credential: the value has to look random (20 characters with a
+# digit and both cases, or hexadecimal), and the name must not be a known harmless one.
+_RANDOM = (
+    r"(?P<value>(?=(?:[^\s\"'`]{0,80}?[0-9]){2})(?-i:(?=[^\s\"'`]{0,80}?[a-z])(?=[^\s\"'`]{0,80}?[A-Z])"
+    r"[A-Za-z0-9_+=~-][A-Za-z0-9_+/=.~-]{19,}|[0-9a-f]{32,}))(?![^\s\"'`,;&)}\]\\])"
+)
+_HARMLESS = "".join(
+    rf"(?<!{word})(?<!{word}[_-])"
+    for word in (
+        "page",
+        "next",
+        "cursor",
+        "continuation",
+        "sync",
+        "csrf",
+        "xsrf",
+        "public",
+        "cache",
+    )
+)
+_KEY_OWNERS = "|".join(
+    rf"(?<={owner})|(?<={owner}[_-])"
+    for owner in ("api", "secret", "account", "signing", "encryption", "access")
+)
+_IS = r"\\{0,3}[\"']?\]?[ \t]*[:=][ \t]*\\{0,3}[\"']?"
+_ARGS = r"(?:[^\n|;&]|\\\n){0,200}?[ \t]"
+_ARGUMENTS = (
+    r'"(?!\$)(?P<value>[^"\r\n]+)"',
+    r"'(?P<value>[^'\r\n]+)'",
+    _UNQUOTED + r"(?!" + _PROSE_WORD + r")(?P<value>[^\s\"'`]+)",
+)
+_TOOLS = (
+    (("sshpass",), r"\b(?-i:sshpass)[ \t]+(?-i:-p)[ \t]*"),
+    (
+        ("mysql", "mariadb", "mycli"),
+        r"\b(?:mysql(?:dump|admin|import|show)?|mariadb(?:-dump|-admin)?|mycli)\b"
+        + _ARGS
+        + r"(?-i:-p)",
+    ),
+    (
+        ("docker", "podman", "nerdctl", "helm registry"),
+        r"\b(?:docker|podman|nerdctl|helm registry)[ \t]+login\b" + _ARGS + r"(?-i:-p)[ \t]+",
+    ),
+    (("redis-cli",), r"\bredis-cli\b" + _ARGS + r"(?-i:-a)[ \t]+"),
+    (("login",), r"\blogin[ \t]+[^\s\"']{1,128}\s+password[ \t]+"),
+    (
+        ("pgpassword", "sshpass", "mysql_pwd", "rediscli_auth"),
+        r"(?<![A-Za-z0-9_])(?-i:PGPASSWORD|SSHPASS|MYSQL_PWD|REDISCLI_AUTH)[ \t]*[:=][ \t]*",
+    ),
+)
+_ANCHORED = [
+    (word, re.compile(pattern, re.IGNORECASE))
+    for words, pattern in (
+        (
+            ("token", "secret", "credential", "auth"),
+            _HARMLESS + r"(?<!:)(?:token|secret|credentials?|auth)" + _IS + _NOT_CODE + _RANDOM,
+        ),
+        # userPassword, "current-password": the value needs a digit, and both cases or a symbol.
+        (
+            ("password",),
+            r"password" + _IS + _NOT_CODE + r"(?=[^\s\"'`]{0,80}?[0-9])"
+            r"(?-i:(?=[^\s\"'`]{0,80}?[a-z])(?=[^\s\"'`]{0,80}?[A-Z!#$%^&*@]))"
+            r"(?P<value>(?!!)[^\s\"'`(){}\[\],;<>|]{6,128})(?![^\s\"'`,;)}\]\\])",
+        ),
+        (
+            ("password",),
+            r"password(?:\s[^<>]{0,60})?>(?!\$\{|\{\{)(?P<value>[^<>\s]{4,128})</",
+        ),
+        (("key",), rf"(?:{_KEY_OWNERS})key" + _IS + _NOT_CODE + _RANDOM),
+        *((words, tool + value) for words, tool in _TOOLS for value in _ARGUMENTS),
+        (
+            ("curl",),
+            r"\bcurl\b(?:[^\n]|\\\n){0,300}?[ \t](?:(?-i:-u)[ \t]*|--user[ \t=]+)"
+            r"[\"']?[^\s:\"'$]{1,128}:(?!\$)(?P<value>[^\s\"'`]+)",
+        ),
+    )
+    for word in words
+]
 _STRING_LITERALS = re.compile(
     r'"(?P<double>(?:[^"\\\r\n]|\\[^\r\n])*)"'
     r"|'(?P<single>(?:[^'\\\r\n]|\\[^\r\n])*)'"
@@ -416,6 +501,10 @@ class StructuredSecretRecognizer(RegexSpanRecognizer):
     ) -> list[RecognizerResult]:
         results = super().analyze(text, entities, nlp_artifacts)
         results.extend(self._gitleaks.detect(text))
+        results.extend(
+            RecognizerResult("SECRET", *match.span("value"), 0.85)
+            for match in match_at_words(text, _ANCHORED)
+        )
         if "--" not in text or _CLI_PREFIX.search(text) is None:
             return results
         results.extend(self._cli_literal_results(text))

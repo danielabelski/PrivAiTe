@@ -367,6 +367,12 @@ class AnonymizationConfig(StrictModel):
     faker_locale: list[str] = Field(default_factory=lambda: ["fr_FR", "en_US"])
     entity_overrides: dict[str, EntityOverride] = Field(default_factory=dict)
 
+    @model_validator(mode="after")
+    def _mask_cards(self) -> AnonymizationConfig:
+        if self.method not in ("mask", "redact"):
+            self.entity_overrides.setdefault("CREDIT_CARD", EntityOverride(method="mask"))
+        return self
+
 
 class DeanonymizationConfig(StrictModel):
     enabled: bool = True

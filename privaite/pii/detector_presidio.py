@@ -51,6 +51,7 @@ def build_recognizers(
     from privaite.pii.recognizer_device_id import DeviceIdentifierRecognizer
     from privaite.pii.recognizer_fr_date import FrenchDateRecognizer
     from privaite.pii.recognizer_gov_id import GovernmentIdRecognizer
+    from privaite.pii.recognizer_labeled import PersonalDetailRecognizer, SecretPhraseRecognizer
     from privaite.pii.recognizer_license_plate import LicensePlateRecognizer
     from privaite.pii.recognizer_location import ContextualLocationRecognizer
     from privaite.pii.recognizer_secret import StructuredSecretRecognizer
@@ -63,6 +64,8 @@ def build_recognizers(
         DeviceIdentifierRecognizer(supported_language=lang),
         LicensePlateRecognizer(supported_language=lang),
         GovernmentIdRecognizer(supported_language=lang),
+        PersonalDetailRecognizer(supported_language=lang),
+        SecretPhraseRecognizer(supported_language=lang),
         StreetAddressRecognizer(supported_language=lang),
     ]
     if russian_names:
@@ -120,6 +123,22 @@ def not_cards(
         matches = CustomPatternRecognizer(own).analyze(text, ["CREDIT_CARD"], None)
         spans -= {(m.start, m.end) for m in matches}
     return spans
+
+
+_LIST_NUMBER = re.compile(r"(?:^|\n)[ \t]*[1-9]\d?\.")
+
+
+def is_fraction(text: str, start: int, end: int) -> bool:
+    """The digits of a decimal such as 0.4111..., one in ten of which pass as a card.
+
+    A card right after a list number ("1.4111...") starts its line and stays a card.
+    """
+    return (
+        text[start:end].isdigit()
+        and text[max(0, start - 1) : start] == "."
+        and text[max(0, start - 2) : start - 1].isdigit()
+        and not _LIST_NUMBER.fullmatch(text[max(text.rfind("\n", 0, start), 0) : start])
+    )
 
 
 def blank_nlp_engine(languages: Sequence[str]) -> Any:
@@ -395,6 +414,8 @@ class PresidioDetector(PIIDetector):
                 and recognizer == "SpacyRecognizer"
                 and not _looks_like_name(span)
             ):
+                continue
+            if recognizer == "CreditCardRecognizer" and is_fraction(text, result.start, result.end):
                 continue
             if recognizer == "SpacyRecognizer" and span in _CODE_CONSTANTS:
                 continue

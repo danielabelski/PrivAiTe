@@ -1,10 +1,11 @@
-"""Russian INN and SNILS, JMBG (Serbia and the other ex-Yugoslav states), US SSN,
-Mexican CURP, Spanish DNI and NIE.
+"""Russian INN and SNILS, JMBG (Serbia and the other ex-Yugoslav states), US SSN and
+ITIN, Mexican CURP, RFC, NSS and INE elector key, Spanish DNI, NIE and NSS.
 
 Next to its acronym a number of the right length is reported even when its check
-digit is wrong: people mistype and invent them. Without the acronym only a JMBG
-(a birth date plus a check digit), a punctuated SNILS, a dashed SSN and a CURP, DNI
-or NIE with the right check character are distinctive enough.
+digit is wrong: people mistype and invent them. The 12-character RFC of
+a company is not. Without the acronym only a JMBG (a birth date plus a check digit), a
+punctuated SNILS, a dashed SSN and a CURP, DNI or NIE with the right check character
+are distinctive enough.
 A bare INN is not: one 10-digit number in 11, Unix timestamps included, passes
 its check. A JMBG that also reads as a millisecond timestamp within a year of now
 needs the acronym too. The acronyms are identifiers of these numbers, not
@@ -35,6 +36,7 @@ _CURP = (
     r"[A-Z][AEIOUX][A-Z]{2}\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[HMX][A-Z]{2}"
     r"[B-DF-HJ-NP-TV-Z]{3}[A-Z\d]\d"
 )
+_RFC = r"[A-ZÑ&]{4}[ -]?\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[ -]?[A-Z\d]{3}"
 _CUED = {
     ("инн", "inn"): re.compile(
         rf"(?<![^\W_])(?:(?:ИНН(?:а|у|е|ом)?|Инн|инн){_GAP}"
@@ -46,6 +48,15 @@ _CUED = {
         rf"(?P<value>\d{{3}}(?:{_S}{{0,3}}\d{{3}}){{2}}{_S}{{0,3}}\d{{2}}){_END}"
     ),
     ("ssn",): re.compile(rf"(?<![^\W_])(?i:ssn){_GAP}(?P<value>\d{{3}}([ -]?)\d\d\2\d{{4}}){_END}"),
+    ("itin",): re.compile(rf"(?<![^\W_])(?i:itin){_GAP}(?P<value>9\d\d([ -]?)\d\d\2\d{{4}}){_END}"),
+    ("rfc",): re.compile(rf"(?<![^\W_])(?i:rfc){_CODE_GAP}(?P<value>(?i:{_RFC})){_END}"),
+    ("nss", "nuss"): re.compile(
+        rf"(?<![^\W_])(?:(?:NSS|NUSS){_GAP}|(?i:nu?ss)[\"'\]\\]{{0,4}}\s?[:=]\s?[\"'\\]{{0,2}})"
+        rf"(?P<value>\d(?:[ /-]?\d){{10,11}}){_END}"
+    ),
+    ("ine",): re.compile(
+        rf"(?<![^\W_])INE{_CODE_GAP}(?P<value>[A-Z]{{6}}\d{{8}}[HM]\d{{3}}){_END}"
+    ),
     ("curp",): re.compile(rf"(?<![^\W_])(?i:curp){_CODE_GAP}(?P<value>(?i:{_CURP})){_END}"),
     ("dni", "nif"): re.compile(
         rf"(?<![^\W_])(?:(?:DNI|NIF){_GAP}|(?i:dni|nif)[\"'\]\\]{{0,4}}\s?[:=]\s?[\"'\\]{{0,2}})"
@@ -65,7 +76,7 @@ _BARE_DNI = re.compile(
 _BARE_SSN = re.compile(
     r"\d{3}(?<![\w.,-]\d{3})(?<!000)(?<!666)(?<!9\d\d)-(?!00)\d\d-(?!0000)\d{4}(?![\w-])"
 )
-_SSN = re.compile(r"\d{3}[ -]?\d\d[ -]?\d{4}")
+_SSN = re.compile(r"(?!9)\d{3}[ -]?\d\d[ -]?\d{4}")
 _CANDIDATE = re.compile(r"\d(?:[^\w\n]{0,3}\d){5}")
 _DNI_LETTERS = "TRWAGMYFPDXBNJZSQVHLCKE"
 _CURP_DIGITS = "0123456789ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"

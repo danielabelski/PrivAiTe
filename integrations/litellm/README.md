@@ -2,7 +2,7 @@
 
 `privaite_guardrail.py` is a LiteLLM custom guardrail. It runs PrivAiTe's engine
 in-process inside the LiteLLM proxy: it anonymizes PII in the outgoing request and
-restores it in the response, including inside **tool-call arguments and the legacy
+restores it in the response (card numbers are masked for good), including inside **tool-call arguments and the legacy
 function_call**, which LiteLLM's built-in Presidio guardrail does not touch.
 Chat streaming responses are restored too (Responses API streaming restore is not
 yet implemented).
@@ -10,7 +10,7 @@ yet implemented).
 ## Install
 
 1. Install this fork's `privaite` in the same environment (or image) as LiteLLM:
-   `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz"`.
+   `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.11.0.tar.gz"`.
    A plain `pip install privaite` is the original project, not this fork.
 2. Put `privaite_guardrail.py` next to your `config.yaml`.
 3. Reference it by dot-notation in `config.yaml`:

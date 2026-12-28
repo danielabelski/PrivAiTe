@@ -98,14 +98,12 @@ def _overrides(path: Path) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("path", SHIPPED_CONFIGS, ids=lambda p: p.name)
-def test_shipped_configs_mask_cards_and_redact_secrets(path: Path) -> None:
+def test_shipped_configs_mask_cards_and_restore_secrets(path: Path) -> None:
     """docs/configuration.md and the README state that the shipped configs mask
-    CREDIT_CARD and redact SECRET, and that both are therefore never restored."""
+    CREDIT_CARD for good and restore every other type, SECRET included."""
     overrides = _overrides(path)
     assert overrides["CREDIT_CARD"]["method"] == "mask"
-    assert overrides["SECRET"]["method"] == "redact"
-    # Every other type keeps the reversible default, as documented.
-    assert set(overrides) == {"CREDIT_CARD", "SECRET"}
+    assert set(overrides) == {"CREDIT_CARD"}
 
 
 @pytest.mark.parametrize("path", SHIPPED_CONFIGS, ids=lambda p: p.name)

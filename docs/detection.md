@@ -49,14 +49,14 @@ The structured credential recognizer groups its regexes behind necessary
 syntax markers (field names, URI separators, CLI options, environment
 assignments, authorization headers, PEM and JWT markers). The marker checks
 never suppress a matching rule. It also includes a reviewed offline subset of
-21 provider-specific Gitleaks patterns, pinned to
+64 provider-specific Gitleaks patterns, pinned to
 [upstream commit 5f6ec56](https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/config/gitleaks.toml)
 with MIT attribution in `privaite/pii/gitleaks_rules.py`. An Aho–Corasick
 index identifies literal candidate prefixes and runs only the corresponding
 anchored regexes. No upstream entropy/allowlist suppression, external scanner
 process or online verification is used. Explicit inline API token/secret
-fields require opaque values; generic TOKEN/SECRET/KEY remain line-start
-rules. This is a curated addition, not complete Gitleaks or complete
+fields require opaque values; generic TOKEN/SECRET/KEY fields away from the start of a
+line require a random-looking one. This is a curated addition, not complete Gitleaks or complete
 credential coverage.
 
 ### Adaptive Fast production foreground
@@ -152,20 +152,20 @@ Neither is perfect alone:
 
 | Preset | What runs | Direct identifiers\* | Precision | Latency | Secrets |
 |--------|-----------|----------|-----------------|---------|---------|
-| `adaptive` (default) | Rules, name dictionary and learned values; PrivAiTe MiniLM in the background | 29.1% at the first mention, about 48% once learned\*\* | **94.2%** | 6 ms\*\* | known formats at once, others once learned |
+| `adaptive` (default) | Rules, name dictionary and learned values; PrivAiTe MiniLM in the background | 32.4% at the first mention, about 51% once learned\*\* | **94.9%** | 6 ms\*\* | known formats at once, others once learned |
 | `onnx` | Presidio + Privacy Filter | 72.7% | 66.5% | 196 ms | **yes** |
 | `light` | Presidio + built-in rules | 44.8% | 64.1% | 60 ms | structured formats |
 | `max` | onnx + GLiNER | 82.0% | 49.7% | 447 ms | **yes** |
 | `minilm` | Presidio + PrivAiTe MiniLM on CPU, before every request | **82.9%** | 83.5% | 88 ms | yes, weaker in code (below) |
 | `ultrafast` | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 82.7% | **85.4%** | **17 ms** | yes, weaker in code (below) |
 
-\*\*Measured on another machine, so compare the latency only roughly; "once learned" is a calculated estimate for text sent again. `adaptive` learns names, secrets and street addresses only: dates of birth and other context-only types are not masked ([what it does](configuration.md#adaptive-preset-the-default)).
+\*\*Measured on another machine, so compare the latency only roughly; "once learned" is a calculated estimate for text sent again. `adaptive` learns names, secrets and street addresses only: single names, unlabeled dates and other context-only types are not masked, and they count here as missed ([what it does](configuration.md#adaptive-preset-the-default)).
 
 \*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
 
 **`onnx`** combines contextual recognition with structured rules. **`light`** uses Presidio and the same structured-secret rules; it has no contextual Privacy Filter model, and needs no model download beyond the spaCy language models. It misses names that no cue introduces when the text is not in the first configured language.
 
-**Secrets in code.** Measured on Samsung's [CredData](https://github.com/Samsung/CredData) (real code from 154 public repositories PrivAiTe's model never trained on, credentials reviewed by hand), `onnx` fully masks 60% of the credentials and `minilm` 35% with the 0.8.1 rules (22% for the model alone). Both catch private keys, JWTs, Basic headers, URL credentials and most passwords; what separates them is the generic keys and secrets assigned under arbitrary names, which the Privacy Filter model finds far more often (generic secrets 86% against 13%). For an agent working in code full of keys, keep the default `onnx`; `minilm` and `ultrafast` are the better choice where names dominate, in conversations and documents.
+**Secrets in code.** Measured on Samsung's [CredData](https://github.com/Samsung/CredData) (real code from 154 public repositories PrivAiTe's model never trained on, credentials reviewed by hand), `onnx` fully masks 60% of the credentials and `minilm` 35% with the 0.8.1 rules (22% for the model alone). Both catch private keys, JWTs, Basic headers, URL credentials and most passwords; what separates them is the generic keys and secrets assigned under arbitrary names, which the Privacy Filter model finds far more often (generic secrets 86% against 13%). For an agent working in code full of keys, choose `onnx`; `minilm` and `ultrafast` are the better choice where names dominate, in conversations and documents.
 
 > **Footgun:** do not pin `detectors.presidio.entities` to a short allowlist on the `light` path. It restricts detection to only those types and cuts recall sharply. Leave `entities` unset; the proxy logs a warning at startup if it detects a low-recall configuration.
 
@@ -326,14 +326,37 @@ their original source positions, so restoration preserves the command's exact
 syntax, including escaped quotes. Other encoded payloads remain outside these
 rules.
 
+Since 0.11.0 the rules also cover the places where people and tools write a password
+without a `password=` field:
+
+- **In a sentence**, in English, Spanish and Russian: "my password is ...", "contraseña: ...",
+  "пароль от сервера ...", "the API key for ... is ...". The value needs a digit or a symbol
+  next to letters, so "password is required" stays; a password that is a plain word is not
+  found. Switch it off with `disabled_recognizers: ["SecretPhraseRecognizer"]`.
+- **In a command**: `mysql -p`, `sshpass -p`, `docker login -p`, `redis-cli -a`,
+  `curl -u user:...`, `PGPASSWORD=` and `login ... password ...` of a netrc file.
+- **In a field called only `token`, `secret`, `auth`, `credential`** or named like
+  `secret_key` and `newPassword`, when the value looks random (for the first four, 20
+  characters or more with two digits and both cases, or hexadecimal). Cursors such as
+  `nextPageToken` and cache keys stay.
+- **More provider keys** from Gitleaks: Vault, GitLab deploy and runner tokens, Slack
+  webhooks, Bedrock, 1Password, Postman, Square and others; also xAI, Perplexity,
+  Replicate and Supabase.
+
+A random string with no word near it is not reported: it looks the same as a commit hash.
+On 55 labeled passwords and API keys of four benchmark corpora the rules mask 37 at the
+first mention, against 6 before; some of the missed ones were looked at while writing the
+rules. On 38 million characters of packages and agent logs they added about ten
+values, most of them keys and tokens.
+
 Since 0.7.1, a credential these rules identified is also treated as a secret
 wherever the same request repeats it afterwards, whatever surrounds it. An agent
 that was handed a restored password repeats it bare, in its reasoning, in the
 next command or in a tool output, and re-detecting it there is not reliable.
 This is deliberately narrow:
 
-- only values matched by a structured rule (a credential field, a command-line
-  option, URI userinfo, a bearer header), never a secret that only a model
+- only values matched by a rule (a credential field, a command-line option, a sentence
+  that names a password, URI userinfo, a bearer header), never a secret that only a model
   labelled, because one mislabelled identifier would then be rewritten across
   the whole request;
 - only values of 8 characters or more that contain a digit and are not a bare
@@ -343,10 +366,10 @@ This is deliberately narrow:
 - exact copies, in the texts that follow the first detection: the same value
   written with different escaping is a different string.
 
-Disabling `StructuredSecretRecognizer` disables the propagation with it.
+Disabling `StructuredSecretRecognizer` disables the propagation of what it finds.
 
 For quoted assignments, only the value is replaced: `api_key="demo-only"`
-becomes `api_key="[SECRET]"` with the shipped redaction policy. Escaped quotes
+becomes `api_key="[SECRET]"` when `SECRET` is set to `redact`. Escaped quotes
 are included in the value. Bare values extend to whitespace; punctuation may
 be part of a password and is not stripped. Use quotes when a comma or brace
 must be unambiguously preserved as syntax.
@@ -358,7 +381,7 @@ span of type `SECRET`, `URL` or `EMAIL_ADDRESS` is therefore fitted to the
 line: it is cut where the next line assigns an upper-case name (behind the same
 line numbers and markers as above), a piece that stays inside such a name is
 dropped, a span that starts in the name is cut to the value, and a password in a URI loses the `:` before it and stops at the `@`
-that closes it. With the shipped config,
+that closes it. With `SECRET` set to `redact`,
 `DATABASE_URL=postgres://shop:demo-pass-4821@db.internal:5432/shop` goes out as
 `DATABASE_URL=postgres://shop:[SECRET]@db.internal:5432/shop`. Only structure is
 given back, never a character of a value, and a name that itself looks like a
@@ -399,6 +422,10 @@ the IMEI unrestorable. A real payment card (16 digits, or 15 starting like Amex
 `CREDIT_CARD` keeps its type. Switch the rule off with
 `disabled_recognizers: ["DeviceIdentifierRecognizer"]`; block `IMEI`/`ICCID` to
 keep rejecting them.
+
+The digits after a decimal point (`0.4111...`) are not a card either, although one in
+ten such numbers passes the check: a masked card is never restored, so the number would be
+lost. A number that opens its line (`1.4111...`) can be a list item and stays a card.
 
 ## Licence plates
 
@@ -454,12 +481,14 @@ Switch the rule off with `disabled_recognizers: ["StreetAddressRecognizer"]`.
 ## National identity numbers
 
 A rule reports the Russian tax number (INN) and insurance number (SNILS), the JMBG
-of Serbia and the other ex-Yugoslav states, the US SSN, the Mexican CURP and the
-Spanish DNI and NIE as `GOV_ID` (`US_SSN` for the SSN):
+of Serbia and the other ex-Yugoslav states, the US SSN and ITIN, the Mexican CURP, RFC,
+NSS and INE elector key and the Spanish DNI, NIE and social security number as `GOV_ID`
+(`US_SSN` for the SSN):
 
-- **Next to the acronym** (`ИНН`, `СНИЛС`, `JMBG`, `SSN`, `CURP`, `DNI`, `NIE`, or a field such as
+- **Next to the acronym** (`ИНН`, `СНИЛС`, `JMBG`, `SSN`, `ITIN`, `CURP`, `RFC`, `NSS`, `INE`, `DNI`, `NIE`, or a field such as
   `inn:` or `snils=`) every number of the right length counts, even when its check
-  digit is wrong. The 10-digit INN of a company is reported too.
+  digit is wrong. The 10-digit INN of a company is reported too, its
+  12-character RFC is not.
 - **Without it** only a JMBG (a valid birth date and check digit, and not a
   millisecond timestamp within a year of now) and a SNILS
   written `123-456-789 01` with a valid check, an SSN
@@ -473,6 +502,28 @@ earlier mention is scanned without its field name, so only the numbers of the
 second kind are found there. A number spelled out in words is not found. In Adaptive mode it is offered to
 the learner, which stores it only if `minilm.label_mapping` keeps `GOV_ID`. Switch
 the rule off with `disabled_recognizers: ["GovernmentIdRecognizer"]`.
+
+## Documents and birth dates
+
+A second rule reads the numbers that only their label gives away. The labels are English,
+Spanish and Russian words and follow the configured languages:
+
+| What | Label | Type |
+|---|---|---|
+| Passport, national ID | `passport`, `national id`, `pasaporte`, `паспорт` | `GOV_ID` |
+| Driver's licence | `driver's license`, `licencia de conducir`, `водительское удостоверение` | `GOV_ID` |
+| Tax and social security numbers | `tax id`, `social security`, `seguridad social`, `clave de elector` | `GOV_ID`, `US_SSN` |
+| Birth date | `date of birth`, `birth date`, `DOB`, `fecha de nacimiento`, `дата рождения` | `DATE_OF_BIRTH` |
+
+A field name such as `passport_number` or `birthDate` counts as a label. Without a label
+nothing is reported: every other date, "born in", a birthday, `DL` alone and a bare
+number stay readable. A document number is then masked wherever the rest of the request
+repeats it; a birth date is not, because the same date can mean something else there. A
+table whose label is in the header row, and a tool argument scanned without its field
+name, are missed. In 57 million characters of packages and agent logs the rule reported
+one value, a birth date.
+
+Switch it off with `disabled_recognizers: ["PersonalDetailRecognizer"]`.
 
 ## Experimental model evaluation
 

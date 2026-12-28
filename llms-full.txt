@@ -9,7 +9,7 @@
 
 # PrivAiTe
 
-**Your coding agent reads your `.env` files, logs and command output, and everything it reads goes to the LLM provider.** PrivAiTe is a local proxy that replaces the secrets and personal data in every request before it leaves your machine, then puts the personal data back in the reply.
+**Your coding agent reads your `.env` files, logs and command output, and everything it reads goes to the LLM provider.** PrivAiTe is a local proxy that replaces the secrets and personal data in every request before it leaves your machine, then puts them back in the reply.
 
 > **This is a fork.** It is built on [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe) but differs from it: more languages, national ID numbers, no model list. [What is different](https://github.com/danielabelski/PrivAiTe#about-this-fork). Every install command on this page installs the fork.
 
@@ -21,12 +21,12 @@ OPENAI_API_KEY=sk-demo-fake000
 DB_PASSWORD=demo-pass-4821
 ADMIN_EMAIL=marie@example.com
 # the provider receives:
-OPENAI_API_KEY=[SECRET]
-DB_PASSWORD=[SECRET]
+OPENAI_API_KEY=<SECRET_PVT_1>
+DB_PASSWORD=<SECRET_PVT_2>
 ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 ```
 
-That is real engine output with the shipped config, not a mock-up. In the reply, `<EMAIL_ADDRESS_PVT_1>` becomes the real address again, streaming included. `[SECRET]` does not come back: the shipped configs redact secrets and mask card numbers for good, a [per-type setting](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Detection runs locally and is best-effort, not a guarantee: the [threat model](https://github.com/danielabelski/PrivAiTe#threat-model) says what it does not cover.
+That is real engine output with the shipped config, not a mock-up. In the reply, every placeholder becomes the real value again, streaming included, so the agent can use a password it never showed the provider. Only card numbers are masked for good. To destroy secrets too, set `SECRET` to `redact`, a [per-type setting](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Detection runs locally and is best-effort, not a guarantee: the [threat model](https://github.com/danielabelski/PrivAiTe#threat-model) says what it does not cover.
 
 By default PrivAiTe works on two paths. The **synchronous** one masks each request with rules, a name dictionary and everything learned so far, in milliseconds. The **asynchronous** one runs PrivAiTe's own model, [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm), in the background and teaches the first path new names, secrets and addresses through a local database. [How it works and what it costs](https://github.com/danielabelski/PrivAiTe#about-this-fork).
 
@@ -36,8 +36,10 @@ By default PrivAiTe works on two paths. The **synchronous** one masks each reque
 
 | What the fork adds | How to get it |
 |---|---|
-| **National numbers by rule**, next to their name or by check digit: Russian INN and SNILS, Serbian JMBG, US SSN, Mexican CURP, Spanish DNI and NIE | on by default |
-| **More secret formats**: DigitalOcean, SendGrid, Slack app, Yandex Cloud, Tavily, Groq and NVIDIA keys, temporary AWS key ids, `passphrase` fields | on by default |
+| **Personal numbers by rule**, next to their name or by check digit: US SSN and ITIN, Mexican CURP, RFC, NSS and INE, Spanish DNI, NIE and social security, Russian INN and SNILS, Serbian JMBG; passports and driver's licences next to their word | on by default |
+| **Birth dates** next to "date of birth" or the same words in Spanish or Russian; every other date stays readable | on by default |
+| **More secret formats**: DigitalOcean, SendGrid, Slack app, Yandex Cloud, Tavily, Groq and NVIDIA keys, temporary AWS key ids, `passphrase` fields, 64 formats from Gitleaks | on by default |
+| **Passwords outside a field**: in a sentence (English, Spanish, Russian) and in commands such as `mysql -p`, `sshpass -p` and `curl -u` | on by default |
 | **Device numbers and licence plates**: IMEI, ICCID and national plate formats | on by default |
 | **No model list**: every model name goes to your provider or router unchanged, and `GET /v1/models` returns its list | on in the OpenAI config below; elsewhere [`model_name: "*"`](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#any-model-of-an-upstream-router) |
 | **[Street addresses](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#street-addresses)**: a street with a house number, in English, Spanish, Russian, German, French and Portuguese | on by default |
@@ -58,16 +60,16 @@ Placeholders also look different: `<PERSON_PVT_1>` here, `<PERSON_1>` in the ori
 
 All of it is on without any setting: the first start creates the key, the database and the encrypted queue by itself. In gateway mode the agent's own prompt takes the same two paths.
 
-**What that costs.** A name, secret or address that no rule and no dictionary knows can reach the provider until it is learned, and nothing else is learned: birth dates, and cities or countries without a street and a number, are not masked. If finding more at the first mention matters more to you than speed, set `preset: onnx` ([how](https://github.com/danielabelski/PrivAiTe#other-presets)).
+**What that costs.** A name, secret or address that no rule and no dictionary knows can reach the provider until it is learned, and nothing else is learned. Dates (except a labeled birth date), single names, and cities or countries without a street and a number are not masked on purpose. If finding more at the first mention matters more to you than speed, set `preset: onnx` ([how](https://github.com/danielabelski/PrivAiTe#other-presets)).
 
 **Do not mix the two projects.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` on Docker Hub and the Open WebUI hub listing are the original, without these changes. The fork is not on PyPI or Docker Hub. Its versions are its own from 0.9.0 on, so the same number in both projects does not mean the same code. Report problems with the fork in [its issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Image tags:** `0.10.1` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only. They contain the default two-path scheme. The same tags with `-full` (`0.10.1-full`, `latest-full`) also contain the models of the [other presets](https://github.com/danielabelski/PrivAiTe#other-presets), which start only from a `-full` image.
+**Image tags:** `0.11.0` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only. They contain the default two-path scheme. The same tags with `-full` (`0.11.0-full`, `latest-full`) also contain the models of the [other presets](https://github.com/danielabelski/PrivAiTe#other-presets), which start only from a `-full` image.
 
 ## See it work in one command, no API key
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.10.1 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.11.0 python -m privaite verify
 ```
 
 ```text
@@ -85,15 +87,15 @@ It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request
 
 **Docker:** the detection model is baked in, so it runs offline. `PRIVAITE_API_KEYS` is the key your client sends to PrivAiTe (pick any value); `OPENAI_API_KEY` is your real provider key, which stays in the container.
 ```bash
-docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.10.1
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.11.0
 ```
 
 The container is ready when `http://localhost:8400/ready` answers 200. The `privaite-state` volume holds the key and everything learned, so both survive an upgrade of the container. It needs about 1.5 GB of memory.
 
 **pip** (Python 3.11 to 3.13): the same proxy with the same shipped config, which forwards any model name to OpenAI.
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz"
-curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.10.1/config/privaite.openai.yaml
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.11.0.tar.gz"
+curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.11.0/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
@@ -114,8 +116,8 @@ The default two-path scheme needs no setting. Everything else is one line in the
 
 For example `onnx`, in Docker:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.10.1/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
-docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.10.1-full
+curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.11.0/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
+docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.11.0-full
 ```
 
 With pip, take the same `privaite.yaml`, download the spaCy models it needs, then start:
@@ -140,7 +142,7 @@ gateway:
 
 Start it on localhost only, then run `ANTHROPIC_BASE_URL=http://localhost:8400 claude` (PowerShell: `$env:ANTHROPIC_BASE_URL="http://localhost:8400"; claude`):
 ```bash
-docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.10.1
+docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.11.0
 ```
 
 Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). In wire-level captures of real sessions on a repository with 24 planted values, Claude Code sent 24 of 24 to its provider and Codex 20 of 24 when run directly. Through the gateway with the `onnx` preset, none reached it on the small fixture and 2 of 24 did on a larger session; the default `adaptive` preset was not measured there: [the measurement](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
@@ -158,9 +160,23 @@ Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md
 
 ## Benchmark
 
+**Personal data and passwords, default preset.** Only what points at a person: dates, single names, bank account and court case numbers are not counted, because the default preset leaves them readable on purpose.
+
+| What | In the test | At the first mention | Once learned | `minilm` before every request |
+|---|---|---|---|---|
+| Full names | 385 | 55% | **96%** | 95% |
+| Emails and phone numbers | 19 | 95% | 95% | 100% |
+| Personal documents (SSN, ITIN, passport, driver's licence) | 40 | 78% | 78% | 95% |
+| Passwords | 6 | 33% | 83% | 83% |
+| **All** | 450 | **59%** | **94%** | 95% |
+
+Share of values masked in full, on the same three corpora as below. The document labels were extended after looking at this test, so expect less on other field names. Six passwords are too few to conclude from; on 55 labeled passwords and API keys of four corpora (these six included), the rules mask 37 at the first mention.
+
+**Every labeled identifier, compared with other tools.** This one also counts what the default preset leaves readable.
+
 | Solution | Direct identifiers fully masked | Precision | Latency (median) | Left in tool-call arguments |
 |---|---|---|---|---|
-| `adaptive` (default) | 29.1% at the first mention, about 48% once learned\*\* | **94.2%** | 6 ms\*\* | not measured |
+| `adaptive` (default) | 32.4% at the first mention, about 51% once learned\*\* | **94.9%** | 6 ms\*\* | not measured |
 | `minilm` (the same model before every request) | **82.9%** | 83.5% | 88 ms | **8.1%** |
 | `ultrafast` (the same, Neural Engine) | 82.7% | **85.4%** | **17 ms** | 10.8% |
 | `onnx` (opt-in) | 72.7% | 66.5% | 196 ms | 13.5% |
@@ -170,7 +186,7 @@ Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md
 
 Macro average over the 3 corpora of [privaite-bench](https://github.com/crp4222/privaite-bench) that PrivAiTe's model never trained on, 627 English documents labeled by their authors: TAB (127 court judgments labeled by law students), PIILO (200 student essays labeled by humans) and Privy (300 synthetic API payloads). The benchmark's 5 other corpora are left out of this table because the model trained on their train splits; none of the other systems lists these 3 in its training data. **Direct identifiers** are names, emails, phone numbers, ID, card and account numbers, secrets and addresses; one counts only when every character of it is masked. **Precision** is the share of masked characters that belong to a labeled entity, on TAB and Privy (PIILO labels only part of its personal data). **Latency** is per document on an Apple M1 Pro, on CPU except `ultrafast`. **Left in tool-call arguments** is the share of the 37 direct identifiers in Privy's 40 JSON records that still reach the provider when the record is sent inside a tool-call argument, a small sample: LiteLLM's guardrail does not parse tool-call JSON, and LLM Guard is a library with no notion of a request. \*Its detection is Presidio's: the first three columns are Presidio 2.2.364 alone, in-process, without the guardrail's HTTP hop. \*\*Measured on another machine (a Windows PC), so compare the latency only roughly. "Once learned" is a calculated estimate for text sent again after the model has studied it.
 
-`onnx` and `light` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them; 0.8.5 matches the original 0.8.5 detection (a password that starts like a call or a variable is reported again, MiniLM control characters no longer fail a request, and code false positives are gone: a member access is not a URL, a constant is not a place) and adds the adaptive learning fix and a maintenance command, without a new run on these corpora; 0.9.0 adds rules for national numbers, devices and plates, and only the `adaptive` row was measured with them. All 8 corpora, 25 systems, per-type tables and how to rerun them: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
+`onnx` and `light` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them; 0.8.5 matches the original 0.8.5 detection (a password that starts like a call or a variable is reported again, MiniLM control characters no longer fail a request, and code false positives are gone: a member access is not a URL, a constant is not a place) and adds the adaptive learning fix and a maintenance command, without a new run on these corpora; 0.9.0 adds rules for national numbers, devices and plates, and only the `adaptive` row was measured with them and with the document rules added in 0.11.0. All 8 corpora, 25 systems, per-type tables and how to rerun them: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
 
 ## Integrations
 
@@ -292,8 +308,9 @@ Pick this if several clients talk to the model, or if any of them is an agent.
 ## None of this is a guarantee
 
 Detection is statistical. PrivAiTe's default `adaptive` preset is built for speed: it
-fully masks 29.1% of direct identifiers at the first mention and about 48% once its
-background model has learned them (an estimate). The `onnx` preset fully masks 72.7% of
+fully masks 59% of the personal data and passwords in the test at the first mention and
+94% once its background model has learned them (an estimate; 32.4% and about 51% of every
+labeled identifier, single names and account numbers included). The `onnx` preset fully masks 72.7% of
 direct identifiers on the 3 public corpora of privaite-bench that PrivAiTe's own
 model never trained on, with the [harness open so the number can be rerun](https://github.com/crp4222/privaite-bench).
 Per type it ranges from 88% to 92% on person names, government and network IDs
@@ -373,14 +390,14 @@ The structured credential recognizer groups its regexes behind necessary
 syntax markers (field names, URI separators, CLI options, environment
 assignments, authorization headers, PEM and JWT markers). The marker checks
 never suppress a matching rule. It also includes a reviewed offline subset of
-21 provider-specific Gitleaks patterns, pinned to
+64 provider-specific Gitleaks patterns, pinned to
 [upstream commit 5f6ec56](https://github.com/gitleaks/gitleaks/blob/5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c/config/gitleaks.toml)
 with MIT attribution in `privaite/pii/gitleaks_rules.py`. An Aho–Corasick
 index identifies literal candidate prefixes and runs only the corresponding
 anchored regexes. No upstream entropy/allowlist suppression, external scanner
 process or online verification is used. Explicit inline API token/secret
-fields require opaque values; generic TOKEN/SECRET/KEY remain line-start
-rules. This is a curated addition, not complete Gitleaks or complete
+fields require opaque values; generic TOKEN/SECRET/KEY fields away from the start of a
+line require a random-looking one. This is a curated addition, not complete Gitleaks or complete
 credential coverage.
 
 ### Adaptive Fast production foreground
@@ -476,20 +493,20 @@ Neither is perfect alone:
 
 | Preset | What runs | Direct identifiers\* | Precision | Latency | Secrets |
 |--------|-----------|----------|-----------------|---------|---------|
-| `adaptive` (default) | Rules, name dictionary and learned values; PrivAiTe MiniLM in the background | 29.1% at the first mention, about 48% once learned\*\* | **94.2%** | 6 ms\*\* | known formats at once, others once learned |
+| `adaptive` (default) | Rules, name dictionary and learned values; PrivAiTe MiniLM in the background | 32.4% at the first mention, about 51% once learned\*\* | **94.9%** | 6 ms\*\* | known formats at once, others once learned |
 | `onnx` | Presidio + Privacy Filter | 72.7% | 66.5% | 196 ms | **yes** |
 | `light` | Presidio + built-in rules | 44.8% | 64.1% | 60 ms | structured formats |
 | `max` | onnx + GLiNER | 82.0% | 49.7% | 447 ms | **yes** |
 | `minilm` | Presidio + PrivAiTe MiniLM on CPU, before every request | **82.9%** | 83.5% | 88 ms | yes, weaker in code (below) |
 | `ultrafast` | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 82.7% | **85.4%** | **17 ms** | yes, weaker in code (below) |
 
-\*\*Measured on another machine, so compare the latency only roughly; "once learned" is a calculated estimate for text sent again. `adaptive` learns names, secrets and street addresses only: dates of birth and other context-only types are not masked ([what it does](configuration.md#adaptive-preset-the-default)).
+\*\*Measured on another machine, so compare the latency only roughly; "once learned" is a calculated estimate for text sent again. `adaptive` learns names, secrets and street addresses only: single names, unlabeled dates and other context-only types are not masked, and they count here as missed ([what it does](configuration.md#adaptive-preset-the-default)).
 
 \*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
 
 **`onnx`** combines contextual recognition with structured rules. **`light`** uses Presidio and the same structured-secret rules; it has no contextual Privacy Filter model, and needs no model download beyond the spaCy language models. It misses names that no cue introduces when the text is not in the first configured language.
 
-**Secrets in code.** Measured on Samsung's [CredData](https://github.com/Samsung/CredData) (real code from 154 public repositories PrivAiTe's model never trained on, credentials reviewed by hand), `onnx` fully masks 60% of the credentials and `minilm` 35% with the 0.8.1 rules (22% for the model alone). Both catch private keys, JWTs, Basic headers, URL credentials and most passwords; what separates them is the generic keys and secrets assigned under arbitrary names, which the Privacy Filter model finds far more often (generic secrets 86% against 13%). For an agent working in code full of keys, keep the default `onnx`; `minilm` and `ultrafast` are the better choice where names dominate, in conversations and documents.
+**Secrets in code.** Measured on Samsung's [CredData](https://github.com/Samsung/CredData) (real code from 154 public repositories PrivAiTe's model never trained on, credentials reviewed by hand), `onnx` fully masks 60% of the credentials and `minilm` 35% with the 0.8.1 rules (22% for the model alone). Both catch private keys, JWTs, Basic headers, URL credentials and most passwords; what separates them is the generic keys and secrets assigned under arbitrary names, which the Privacy Filter model finds far more often (generic secrets 86% against 13%). For an agent working in code full of keys, choose `onnx`; `minilm` and `ultrafast` are the better choice where names dominate, in conversations and documents.
 
 > **Footgun:** do not pin `detectors.presidio.entities` to a short allowlist on the `light` path. It restricts detection to only those types and cuts recall sharply. Leave `entities` unset; the proxy logs a warning at startup if it detects a low-recall configuration.
 
@@ -650,14 +667,37 @@ their original source positions, so restoration preserves the command's exact
 syntax, including escaped quotes. Other encoded payloads remain outside these
 rules.
 
+Since 0.11.0 the rules also cover the places where people and tools write a password
+without a `password=` field:
+
+- **In a sentence**, in English, Spanish and Russian: "my password is ...", "contraseña: ...",
+  "пароль от сервера ...", "the API key for ... is ...". The value needs a digit or a symbol
+  next to letters, so "password is required" stays; a password that is a plain word is not
+  found. Switch it off with `disabled_recognizers: ["SecretPhraseRecognizer"]`.
+- **In a command**: `mysql -p`, `sshpass -p`, `docker login -p`, `redis-cli -a`,
+  `curl -u user:...`, `PGPASSWORD=` and `login ... password ...` of a netrc file.
+- **In a field called only `token`, `secret`, `auth`, `credential`** or named like
+  `secret_key` and `newPassword`, when the value looks random (for the first four, 20
+  characters or more with two digits and both cases, or hexadecimal). Cursors such as
+  `nextPageToken` and cache keys stay.
+- **More provider keys** from Gitleaks: Vault, GitLab deploy and runner tokens, Slack
+  webhooks, Bedrock, 1Password, Postman, Square and others; also xAI, Perplexity,
+  Replicate and Supabase.
+
+A random string with no word near it is not reported: it looks the same as a commit hash.
+On 55 labeled passwords and API keys of four benchmark corpora the rules mask 37 at the
+first mention, against 6 before; some of the missed ones were looked at while writing the
+rules. On 38 million characters of packages and agent logs they added about ten
+values, most of them keys and tokens.
+
 Since 0.7.1, a credential these rules identified is also treated as a secret
 wherever the same request repeats it afterwards, whatever surrounds it. An agent
 that was handed a restored password repeats it bare, in its reasoning, in the
 next command or in a tool output, and re-detecting it there is not reliable.
 This is deliberately narrow:
 
-- only values matched by a structured rule (a credential field, a command-line
-  option, URI userinfo, a bearer header), never a secret that only a model
+- only values matched by a rule (a credential field, a command-line option, a sentence
+  that names a password, URI userinfo, a bearer header), never a secret that only a model
   labelled, because one mislabelled identifier would then be rewritten across
   the whole request;
 - only values of 8 characters or more that contain a digit and are not a bare
@@ -667,10 +707,10 @@ This is deliberately narrow:
 - exact copies, in the texts that follow the first detection: the same value
   written with different escaping is a different string.
 
-Disabling `StructuredSecretRecognizer` disables the propagation with it.
+Disabling `StructuredSecretRecognizer` disables the propagation of what it finds.
 
 For quoted assignments, only the value is replaced: `api_key="demo-only"`
-becomes `api_key="[SECRET]"` with the shipped redaction policy. Escaped quotes
+becomes `api_key="[SECRET]"` when `SECRET` is set to `redact`. Escaped quotes
 are included in the value. Bare values extend to whitespace; punctuation may
 be part of a password and is not stripped. Use quotes when a comma or brace
 must be unambiguously preserved as syntax.
@@ -682,7 +722,7 @@ span of type `SECRET`, `URL` or `EMAIL_ADDRESS` is therefore fitted to the
 line: it is cut where the next line assigns an upper-case name (behind the same
 line numbers and markers as above), a piece that stays inside such a name is
 dropped, a span that starts in the name is cut to the value, and a password in a URI loses the `:` before it and stops at the `@`
-that closes it. With the shipped config,
+that closes it. With `SECRET` set to `redact`,
 `DATABASE_URL=postgres://shop:demo-pass-4821@db.internal:5432/shop` goes out as
 `DATABASE_URL=postgres://shop:[SECRET]@db.internal:5432/shop`. Only structure is
 given back, never a character of a value, and a name that itself looks like a
@@ -723,6 +763,10 @@ the IMEI unrestorable. A real payment card (16 digits, or 15 starting like Amex
 `CREDIT_CARD` keeps its type. Switch the rule off with
 `disabled_recognizers: ["DeviceIdentifierRecognizer"]`; block `IMEI`/`ICCID` to
 keep rejecting them.
+
+The digits after a decimal point (`0.4111...`) are not a card either, although one in
+ten such numbers passes the check: a masked card is never restored, so the number would be
+lost. A number that opens its line (`1.4111...`) can be a list item and stays a card.
 
 ## Licence plates
 
@@ -778,12 +822,14 @@ Switch the rule off with `disabled_recognizers: ["StreetAddressRecognizer"]`.
 ## National identity numbers
 
 A rule reports the Russian tax number (INN) and insurance number (SNILS), the JMBG
-of Serbia and the other ex-Yugoslav states, the US SSN, the Mexican CURP and the
-Spanish DNI and NIE as `GOV_ID` (`US_SSN` for the SSN):
+of Serbia and the other ex-Yugoslav states, the US SSN and ITIN, the Mexican CURP, RFC,
+NSS and INE elector key and the Spanish DNI, NIE and social security number as `GOV_ID`
+(`US_SSN` for the SSN):
 
-- **Next to the acronym** (`ИНН`, `СНИЛС`, `JMBG`, `SSN`, `CURP`, `DNI`, `NIE`, or a field such as
+- **Next to the acronym** (`ИНН`, `СНИЛС`, `JMBG`, `SSN`, `ITIN`, `CURP`, `RFC`, `NSS`, `INE`, `DNI`, `NIE`, or a field such as
   `inn:` or `snils=`) every number of the right length counts, even when its check
-  digit is wrong. The 10-digit INN of a company is reported too.
+  digit is wrong. The 10-digit INN of a company is reported too, its
+  12-character RFC is not.
 - **Without it** only a JMBG (a valid birth date and check digit, and not a
   millisecond timestamp within a year of now) and a SNILS
   written `123-456-789 01` with a valid check, an SSN
@@ -797,6 +843,28 @@ earlier mention is scanned without its field name, so only the numbers of the
 second kind are found there. A number spelled out in words is not found. In Adaptive mode it is offered to
 the learner, which stores it only if `minilm.label_mapping` keeps `GOV_ID`. Switch
 the rule off with `disabled_recognizers: ["GovernmentIdRecognizer"]`.
+
+## Documents and birth dates
+
+A second rule reads the numbers that only their label gives away. The labels are English,
+Spanish and Russian words and follow the configured languages:
+
+| What | Label | Type |
+|---|---|---|
+| Passport, national ID | `passport`, `national id`, `pasaporte`, `паспорт` | `GOV_ID` |
+| Driver's licence | `driver's license`, `licencia de conducir`, `водительское удостоверение` | `GOV_ID` |
+| Tax and social security numbers | `tax id`, `social security`, `seguridad social`, `clave de elector` | `GOV_ID`, `US_SSN` |
+| Birth date | `date of birth`, `birth date`, `DOB`, `fecha de nacimiento`, `дата рождения` | `DATE_OF_BIRTH` |
+
+A field name such as `passport_number` or `birthDate` counts as a label. Without a label
+nothing is reported: every other date, "born in", a birthday, `DL` alone and a bare
+number stay readable. A document number is then masked wherever the rest of the request
+repeats it; a birth date is not, because the same date can mean something else there. A
+table whose label is in the header row, and a tool argument scanned without its field
+name, are missed. In 57 million characters of packages and agent logs the rule reported
+one value, a birth date.
+
+Switch it off with `disabled_recognizers: ["PersonalDetailRecognizer"]`.
 
 ## Experimental model evaluation
 
@@ -857,9 +925,8 @@ pii:
   preset: adaptive    # or "onnx": a large model before every request, no learning
 ```
 
-With that file every detected type gets a reversible placeholder. The shipped
-configs add two per-type exceptions on top, a masked `CREDIT_CARD` and a redacted
-`SECRET`: see [entity overrides](#entity-overrides-per-type-methods).
+With that file every detected type gets a reversible placeholder, except a card
+number, which is masked for good: see [entity overrides](#entity-overrides-per-type-methods).
 
 ## Unknown keys fail at boot
 
@@ -985,11 +1052,11 @@ docker run -d -p 8400:8400 \
   -v privaite-state:/state \
   -e PRIVAITE_API_KEYS=change-me \
   -v $PWD/privaite.yaml:/app/config/privaite.yaml:ro \
-  ghcr.io/danielabelski/privaite:0.10.1
+  ghcr.io/danielabelski/privaite:0.11.0
 ```
 
 The image contains the default `adaptive` preset only. For `preset: onnx` or
-`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.10.1-full`), about
+`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.11.0-full`), about
 4 GB on disk: from the default image they refuse to start and name the missing
 spaCy models. To build it yourself: `docker build --target full .`
 
@@ -1074,8 +1141,8 @@ over-broad spans remain possible.
 ## Entity overrides (per-type methods)
 
 `anonymization.method` is the default for every type; `entity_overrides` changes
-it for named types. **Both shipped configs use this, and it is the one place
-where PrivAiTe is deliberately not reversible:**
+it for named types. **Card numbers are masked for good in every config since 0.11.0**,
+yours included, as if it contained this block:
 
 ```yaml
 pii:
@@ -1085,24 +1152,33 @@ pii:
       CREDIT_CARD:
         method: "mask"       # ****************, irreversible
         masking_char: "*"
+```
+
+Concretely: a card number detected in your request is
+destroyed on the way out, the provider sees `****************`, and the reply comes back
+with that stand-in still in place. Every other type, secrets included, gets a reversible
+placeholder and does come back.
+
+An agent can therefore neither use a card number nor write it back: a file it rewrites
+gets the asterisks, test cards included, and so does another number that has the prefix,
+the length and the check digit of a card. If your agent has to handle such numbers, set
+`CREDIT_CARD` to `method: "placeholder"`.
+
+**Secrets are restored by default since 0.11.0**; before, the shipped configs redacted
+them. An agent can now use a password from your prompt or from a file, and a false match in
+a file it rewrites does no damage. The price: a secret is restored in tool calls too, so a
+command that a poisoned page or file talked the model into can carry it off your machine.
+If that risk weighs more for you, destroy them:
+
+```yaml
+pii:
+  anonymization:
+    entity_overrides:
       SECRET:
         method: "redact"     # [SECRET], irreversible
 ```
 
-That block is what ships in `config/privaite.example.yaml` and
-`config/privaite.openai.yaml`, and the Docker image picks one of those two when
-you do not mount your own config, so **the documented Docker quickstart runs
-with card numbers masked and secrets redacted**. Concretely: a card number or a
-secret detected in your request is destroyed on the way out, the provider sees
-`****************` or `[SECRET]`, and the reply comes back with that stand-in
-still in place. It is never restored, because the original was never kept. Every
-other type keeps the reversible `placeholder` method and does come back.
-
-This is the safer default for the two types whose leak is worst, and it is a
-choice, not a law. Delete the `entity_overrides` block (or set those types to
-`placeholder`) if you would rather have card numbers and secrets restored in the
-reply; keep it, or extend it to more types, if you would rather they never come
-back at all. Each override takes `method` (`placeholder`, `fake_replacement`,
+Each override takes `method` (`placeholder`, `fake_replacement`,
 `redact`, `mask`) and, for `mask`, `masking_char`.
 
 An agent CLI that edits files writes a redacted value back as `[SECRET]`: what
@@ -1595,8 +1671,9 @@ first language's spaCy NER.
 
 On top of Presidio's own recognizers, PrivAiTe registers a few of its own:
 contextual names, contextual locations, structured secrets, dates, device
-identifiers (`IMEI`, `ICCID`), licence plates (`LICENSE_PLATE`), street addresses (`LOCATION`) and national
-identity numbers (`GOV_ID`). Two things about them are worth knowing, because
+identifiers (`IMEI`, `ICCID`), licence plates (`LICENSE_PLATE`), street addresses (`LOCATION`), national
+identity numbers (`GOV_ID`), and documents and birth dates behind their label (`GOV_ID`,
+`DATE_OF_BIRTH`). Two things about them are worth knowing, because
 neither is obvious from the config:
 
 **The `entities` allowlist does not scope them.** It scopes Presidio's own
@@ -1627,7 +1704,8 @@ pii:
 Accepted names: `ContextualNameRecognizer`, `FrenchDateRecognizer`,
 `ContextualLocationRecognizer`, `StructuredSecretRecognizer`,
 `DeviceIdentifierRecognizer`, `LicensePlateRecognizer`,
-`GovernmentIdRecognizer`, `StreetAddressRecognizer`. The list is empty by default, so secret and
+`GovernmentIdRecognizer`, `PersonalDetailRecognizer`, `SecretPhraseRecognizer`,
+`StreetAddressRecognizer`. The list is empty by default, so secret and
 contextual detection keep working unless you say otherwise. Disabling one also narrows what `block_entities` considers
 enforceable, so a rule that only that recognizer could satisfy is refused at
 boot rather than never firing. An unrecognized name is refused when the config
@@ -2356,7 +2434,7 @@ proxy: the shared key and writable state volume are trusted. The key mount is
 read-only in proxies. No provider verification or runtime catalog downloads
 are used by the structured-secret rules.
 
-For GDPR/HIPAA: treat this as pseudonymization + transfer minimization, not anonymization. If you need irreversible removal, use `method: "redact"`; the shipped configs already do that for `SECRET` and mask `CREDIT_CARD`, per-type, on top of reversible placeholders for everything else ([entity overrides](configuration.md#entity-overrides-per-type-methods)). Audit it on your own data: [docs/verify.md](verify.md).
+For GDPR/HIPAA: treat this as pseudonymization + transfer minimization, not anonymization. If you need irreversible removal, use `method: "redact"` or `"mask"`; `CREDIT_CARD` is masked by default, and the shipped configs give everything else, secrets included, a reversible placeholder. A restored secret also reaches the tool calls of your agent, so a prompt injection can make the agent send it out; set `SECRET` to `redact` if that matters more to you than an agent that can use it ([entity overrides](configuration.md#entity-overrides-per-type-methods)). Audit it on your own data: [docs/verify.md](verify.md).
 
 
 ---
@@ -2848,19 +2926,14 @@ on the machine.
   different values in a later request, so a recalled placeholder may be
   ambiguous even when its number exists in the current map. A global lookup
   by placeholder number would not resolve that ambiguity.
-- **A redacted value is written back as `[SECRET]`.** The shipped configs
-  redact `SECRET` for good ([entity overrides](configuration.md#entity-overrides-per-type-methods)):
-  the model reads `[SECRET]`, and when it rewrites that text it writes
-  `[SECRET]` into the file. For a real secret that is the point, the agent can
-  neither use it nor send it anywhere. For a detection that is wrong (a bare commit
-  hash; pinned actions and image digests are let through since 0.8.5), the file
-  is damaged. Setting `SECRET` to `placeholder`
-  makes such an error harmless, since the value is restored in the reply and
-  in tool-call arguments. The price: a real secret is restored in tool calls
-  too, so a command the model was tricked into writing can carry it off the
-  machine. Exempt the values you know are not secrets with
-  [`pii.allow_list`](configuration.md#allowing-known-non-pii-values),
-  and keep `redact` unless those errors cost you more than that risk.
+- **Secrets come back in tool calls.** The shipped configs give `SECRET` a reversible
+  placeholder ([entity overrides](configuration.md#entity-overrides-per-type-methods)), so
+  the agent can run a command with a password the provider never saw, and a wrong detection
+  in a file it rewrites does no damage. The price: a command the model was tricked into
+  writing can carry a real secret off the machine. With `SECRET` set to `redact` the agent
+  can neither use a secret nor send it anywhere, but it writes `[SECRET]` into the
+  files it edits, wrong detections included. Exempt the values you know are not secrets with
+  [`pii.allow_list`](configuration.md#allowing-known-non-pii-values).
 - **Absolute file paths can be scrubbed as URLs.** A path inside tool-call
   input may be replaced by a URL placeholder, so the provider sees a mangled
   path in the echoed tool history. The local tool loop keeps working on the
@@ -3073,8 +3146,8 @@ an email rather than as a secret. Fix that recognizer's precision, as it should
 be fixed, and the count on this fixture becomes 3 of 24 with no change in
 detection recall.
 
-That same false positive has a second consequence worth knowing: under the
-shipped configs, `SECRET` is redacted irreversibly while `EMAIL_ADDRESS` gets a
+That same false positive has a second consequence worth knowing: with
+`SECRET` set to `redact` (the shipped default until 0.11.0), it is redacted irreversibly while `EMAIL_ADDRESS` gets a
 reversible placeholder. A database password typed as an email therefore leaves
 the machine as a reversible placeholder and comes back in the reply, which is
 not what an operator who redacts secrets expects.

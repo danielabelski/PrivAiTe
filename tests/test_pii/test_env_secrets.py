@@ -78,7 +78,8 @@ def test_an_env_name_that_means_a_credential_reports_its_opaque_value(name, shap
         "PUBLIC_KEY=ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemo0000",
         # Not an env line: code and prose keep their own rules.
         "next_page_token=demo0000Token1234notReal",
-        "    token = demo0000Token1234notReal",
+        # A generic name needs 20 characters away from the start of a line.
+        "    token = demo0000Token123",
         "set SORT_KEY=demo0000Token1234notReal in the console",
         "CACHE_KEYS=demo0000Token1234notReal",
         "MONKEY=demo0000Token1234notReal",
@@ -213,9 +214,9 @@ def test_an_env_credential_behind_a_gutter_or_a_marker(shape, name):
     "line",
     [
         # A number that is not a gutter, a marker that is not at the start.
-        "see step 3 TOKEN=" + OPAQUE,
-        "retry with X-API_TOKEN=" + OPAQUE,
-        "2026 TOKEN=" + OPAQUE,
+        "see step 3 TOKEN=" + OPAQUE[:16],
+        "retry with X-API_TOKEN=" + OPAQUE[:16],
+        "2026 TOKEN=" + OPAQUE[:16],
     ],
 )
 def test_an_env_name_in_the_middle_of_a_line_is_still_not_trusted(line):

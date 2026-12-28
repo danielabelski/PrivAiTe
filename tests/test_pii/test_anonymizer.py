@@ -93,6 +93,17 @@ def test_entity_override_mask():
     assert "****************" in result
 
 
+def test_cards_are_masked_unless_the_operator_says_otherwise():
+    def method(**config):
+        return Anonymizer(AnonymizationConfig(**config))._method_for("CREDIT_CARD")
+
+    assert method() == "mask"
+    assert method(method="fake_replacement") == "mask"
+    assert method(entity_overrides={"SECRET": {"method": "redact"}}) == "mask"
+    assert method(method="redact") == "redact"
+    assert method(entity_overrides={"CREDIT_CARD": {"method": "placeholder"}}) == "placeholder"
+
+
 def test_multiple_entities_different_types():
     config = AnonymizationConfig(faker_locale=["en_US"])
     anon = Anonymizer(config)

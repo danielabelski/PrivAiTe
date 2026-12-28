@@ -4,6 +4,39 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.11.0] - 2026-12-28
+
+### Added
+- Personal documents are found at the first mention, by rule and without a model: US ITIN,
+  Mexican RFC, NSS and INE elector key, Spanish social security number, and passports,
+  driver's licences and tax ids behind their English, Spanish or Russian label (`GOV_ID`).
+- Birth dates behind "date of birth" and the same label in Spanish and Russian
+  (`DATE_OF_BIRTH`). Every other date stays readable. Switch documents and birth dates off
+  with `disabled_recognizers: ["PersonalDetailRecognizer"]`.
+- Passwords and keys named in a sentence, in English, Spanish and Russian ("my password
+  is ...", "пароль: ..."). Switch it off with `disabled_recognizers: ["SecretPhraseRecognizer"]`.
+- Passwords in commands: `mysql -p`, `sshpass -p`, `docker login -p`, `redis-cli -a`,
+  `curl -u`, `PGPASSWORD=` and netrc lines; random-looking values of fields called only
+  `token`, `secret`, `auth` or `credential`, wherever they stand in the line.
+- 43 more provider key formats from Gitleaks (64 in total), and xAI, Perplexity, Replicate
+  and Supabase keys.
+
+### Changed
+- **The shipped configs restore secrets in the reply** instead of redacting them, so an
+  agent can use a password the provider never saw. A
+  restored secret also reaches tool calls; to destroy secrets as before, set
+  `pii.anonymization.entity_overrides.SECRET.method: "redact"`. This one does not change
+  your own config.
+- **Card numbers are masked for good in every config**, in the LiteLLM guardrail and in the
+  Open WebUI filter; before, only the shipped configs did it. A reply or a file an agent
+  rewrites keeps the asterisks. To restore them as before, set
+  `pii.anonymization.entity_overrides.CREDIT_CARD.method: "placeholder"`.
+- The digits of a decimal number (`0.4111...`) are no longer taken for a card number.
+- The README benchmark starts with personal data and passwords only: 59% masked at the
+  first mention, 94% once learned (estimate).
+
 ## [0.10.1] - 2026-12-28
 
 ### Changed

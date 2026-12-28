@@ -23,7 +23,8 @@ them as invariants, not suggestions.
 4. **`mask` and `redact` are irreversible.** They must NOT enter the reversible
    mapping (`mapping.note()`, not `mapping.add()`). Two values that mask to the same
    string must never cross-restore. Only `placeholder` and `fake_replacement` are
-   reversible.
+   reversible. `CREDIT_CARD` is masked unless the operator sets it
+   (`AnonymizationConfig._mask_cards`), in every config and both integrations.
 5. **Never log or echo PII.** Errors name entity **types**, never values
    (`PIIBlockedError`, `UnsupportedContentError`). No logger call may emit message
    content or entity values. The default reversible map is per-request, in-memory
@@ -45,7 +46,7 @@ them as invariants, not suggestions.
    when a detector's producible set is unknown) all raise at boot.
 7. **Config defaults are the safety posture, do not flip them casually.**
    The shipped configs and the image use `preset: adaptive`, the owner's decision for
-   this fork (29.1% of direct identifiers at the first mention, more once learned:
+   this fork (32.4% of direct identifiers at the first mention, more once learned:
    say so wherever the default is described), and so does a server config without a
    preset (`_apply_default_preset`) and both integrations, which start the learner
    with `LearnerProcess.for_policy`. Only the bare `PIIConfig()` class stays on
@@ -107,7 +108,8 @@ A credential the structured secret rules matched is `SECRET` in every text
 scrubbed after it in the same request (`PIIEngine._with_known_values`, at the
 choke point, so both scrub surfaces get it). Re-detecting a credential the client
 echoes back is not reliable: an agent repeats a restored password bare, in its
-reasoning or in the next command. The values live in `PIIMapping.remember`, apart
+reasoning or in the next command. `SecretPhraseRecognizer` (a password named in a
+sentence) counts as such a rule. The values live in `PIIMapping.remember`, apart
 from the per-value type, which a later detection of the same string under
 another type overwrites (that overwrite silently stopped the propagation once).
 A copy goes through the normal overlap resolution, so a blocked type still
@@ -115,8 +117,9 @@ blocks and an irreversible one stays irreversible. Keep it narrow: rule-matched
 values only (propagating what the ONNX model labels `SECRET` copied a plugin
 name 24 times in one Codex session), 8 characters minimum with a digit, exact
 copies, forward only.
-National numbers matched by `GovernmentIdRecognizer` propagate the same
-way: a tool argument such as `{"inn": "..."}` is scanned without its key.
+National numbers matched by `GovernmentIdRecognizer` and documents matched by
+`PersonalDetailRecognizer` propagate the same way (a `DATE_OF_BIRTH` never does: the
+same date elsewhere may be needed): a tool argument such as `{"inn": "..."}` is scanned without its key.
 The one exception is opt-in: `pii.propagate_names` propagates PERSON
 detections (the name and its capitalised words of 4+ letters), off by default
 for the same false-positive reason.

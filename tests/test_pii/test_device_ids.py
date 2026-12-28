@@ -54,6 +54,13 @@ async def test_real_cards_stay_cards(detector):
         assert "IMEI" not in {e.entity_type for e in ents}
 
 
+async def test_decimal_is_not_a_card(detector):
+    for text in (f'"Top": 0.{VISA},', f"[9.5, 12.{VISA}]", f"x = -3.{VISA}"):
+        assert "CREDIT_CARD" not in {e.entity_type for e in await detector.detect(text)}
+    for text in (f"1.{VISA}", f"cards:\n 12.{VISA}", f"Card.{VISA}", f"0.{VISA[:4]} {VISA}"):
+        assert "CREDIT_CARD" in {e.entity_type for e in await detector.detect(text)}
+
+
 async def test_imei_other_prefix_behind_cue(detector):
     value = luhn_complete("30123456789012", 15)
     ents = await detector.detect(f"IMEI {value}")

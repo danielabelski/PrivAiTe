@@ -201,17 +201,26 @@ class PIIEngine:
         # They follow the Presidio detector: switched off with it, or by name.
         self._secret_rules: Any = None
         presidio = config.detectors.presidio
-        self._gov_id_rules: Any = None
+        self._gov_id_rules: list[Any] = []
         if presidio.enabled and "GovernmentIdRecognizer" not in presidio.disabled_recognizers:
             from privaite.pii.recognizer_gov_id import GovernmentIdRecognizer
 
-            self._gov_id_rules = GovernmentIdRecognizer()
+            self._gov_id_rules.append(GovernmentIdRecognizer())
+        if presidio.enabled and "PersonalDetailRecognizer" not in presidio.disabled_recognizers:
+            from privaite.pii.recognizer_labeled import PersonalDetailRecognizer
+
+            self._gov_id_rules += map(PersonalDetailRecognizer, dict.fromkeys(presidio.languages))
         if presidio.enabled and "StructuredSecretRecognizer" not in presidio.disabled_recognizers:
             from privaite.pii.recognizer_secret import StructuredSecretRecognizer
 
             self._secret_rules = StructuredSecretRecognizer(
                 span_cache=self._cache if config.adaptive.enabled else None
             )
+        self._phrase_rules: list[Any] = []
+        if presidio.enabled and "SecretPhraseRecognizer" not in presidio.disabled_recognizers:
+            from privaite.pii.recognizer_labeled import SecretPhraseRecognizer
+
+            self._phrase_rules += map(SecretPhraseRecognizer, dict.fromkeys(presidio.languages))
         self._ready = False
 
     @property
@@ -745,14 +754,18 @@ class PIIEngine:
                     for value in _name_values(text[e.start : e.end].strip()):
                         mapping.remember(value, "PERSON")
         any_covers = _coverage(entities)
-        for match in self._secret_rules.analyze(text, ["SECRET"]) if self._secret_rules else ():
+        secrets = self._secret_rules.analyze(text, ["SECRET"]) if self._secret_rules else []
+        if any(e.entity_type == "SECRET" for e in entities):
+            secrets += [m for rules in self._phrase_rules for m in rules.analyze(text, [])]
+        for match in secrets:
             value = text[match.start : match.end]
             if _token_shaped(value) and any_covers(match.start, match.end):
                 mapping.remember(value, match.entity_type)
-        found_id = self._gov_id_rules and any(e.entity_type in ID_TYPES for e in entities)
-        for match in self._gov_id_rules.analyze(text, []) if found_id else ():
-            if any_covers(match.start, match.end):
-                mapping.remember(text[match.start : match.end], match.entity_type)
+        found_id = any(e.entity_type in ID_TYPES for e in entities)
+        for rules in self._gov_id_rules if found_id else ():
+            for match in rules.analyze(text, []):
+                if match.entity_type in ID_TYPES and any_covers(match.start, match.end):
+                    mapping.remember(text[match.start : match.end], match.entity_type)
         copies: list[PIIEntity] = []
         type_covers: dict[str, Callable[[int, int], bool]] = {}
         for value, entity_type in mapping.known_values().items():

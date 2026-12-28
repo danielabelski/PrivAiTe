@@ -133,7 +133,9 @@ async def test_fast_engine_scrubs_without_nlp_and_learns_other_pii(tmp_path, mon
         masked, mapping = await engine.scrub_document(text)
         assert not [kind for kind, value in fixtures.items() if value in masked]
         assert value in masked
-        assert engine.restore_document(masked, mapping) == text
+        card = fixtures["CREDIT_CARD"]
+        restored = engine.restore_document(masked, mapping)
+        assert restored == text.replace(card, "*" * len(card))
         masked, mapping = await engine.scrub_document("Dictionary Sample; test input")
         assert "Dictionary Sample" not in masked
         assert engine.restore_document(masked, mapping) == "Dictionary Sample; test input"

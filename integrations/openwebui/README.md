@@ -1,7 +1,7 @@
 # PrivAiTe filter for Open WebUI
 
 `privaite_filter.py` is an Open WebUI Filter Function. It anonymizes PII in the
-outgoing request and restores it in the reply, in-process, so you do not have to
+outgoing request and restores it in the reply (card numbers are masked for good), in-process, so you do not have to
 run a separate proxy. It covers message text, tool-call arguments, and multimodal
 text.
 
@@ -11,7 +11,7 @@ text.
    `requirements` line points at the release archive of the fork, so Open WebUI
    installs it automatically. You can also install it into the Open WebUI
    environment yourself, which is the recommended path (see the first-run memory
-   note below): `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz"`.
+   note below): `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.11.0.tar.gz"`.
    A plain `pip install privaite` and the filter on the Open WebUI hub are the
    original project, not this fork.
 2. In Open WebUI: Admin Panel, Functions, "+", paste the contents of
@@ -77,7 +77,7 @@ older one the filter refuses the request rather than silently forwarding the PII
 
   ```dockerfile
   FROM ghcr.io/open-webui/open-webui:main
-  RUN pip install --no-cache-dir "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz"
+  RUN pip install --no-cache-dir "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.11.0.tar.gz"
   # Only for onnx, light or minilm, one line per configured language:
   # RUN python -m spacy download en_core_web_lg && python -m spacy download fr_core_news_md
   ```

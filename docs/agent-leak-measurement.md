@@ -185,8 +185,8 @@ an email rather than as a secret. Fix that recognizer's precision, as it should
 be fixed, and the count on this fixture becomes 3 of 24 with no change in
 detection recall.
 
-That same false positive has a second consequence worth knowing: under the
-shipped configs, `SECRET` is redacted irreversibly while `EMAIL_ADDRESS` gets a
+That same false positive has a second consequence worth knowing: with
+`SECRET` set to `redact` (the shipped default until 0.11.0), it is redacted irreversibly while `EMAIL_ADDRESS` gets a
 reversible placeholder. A database password typed as an email therefore leaves
 the machine as a reversible placeholder and comes back in the reply, which is
 not what an operator who redacts secrets expects.
