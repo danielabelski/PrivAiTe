@@ -169,7 +169,7 @@ def test_verify_exits_non_zero_when_something_leaked(monkeypatch):
     from privaite import verify as verify_module
     from privaite.verify import PLANTED, Finding, VerificationResult
 
-    def fake_verify(preset: str = "onnx") -> VerificationResult:
+    def fake_verify(preset: str = "adaptive") -> VerificationResult:
         return VerificationResult(
             preset=preset,
             direct=[Finding(v, t, w, on_the_wire=True) for v, t, w in PLANTED],
@@ -190,12 +190,12 @@ def test_verify_exits_non_zero_when_something_leaked(monkeypatch):
 
 
 def test_verify_announces_the_size_of_the_default_model_download(monkeypatch):
-    """The default q4 variant is ~917 MB on disk; the notice must not undersell
+    """The int8 MiniLM export is ~120 MB on disk; the notice must not undersell
     the first-run download."""
     from privaite import verify as verify_module
     from privaite.verify import PLANTED, Finding, VerificationResult
 
-    def fake_verify(preset: str = "onnx") -> VerificationResult:
+    def fake_verify(preset: str = "adaptive") -> VerificationResult:
         return VerificationResult(
             preset=preset,
             direct=[Finding(v, t, w, on_the_wire=True) for v, t, w in PLANTED],
@@ -207,16 +207,18 @@ def test_verify_announces_the_size_of_the_default_model_download(monkeypatch):
 
     monkeypatch.setattr(verify_module, "verify", fake_verify)
     result = CliRunner().invoke(main, ["verify"])
-    assert "Using preset onnx; the detection model downloads once (~900 MB)." in result.output
+    assert "Using preset adaptive; the detection model downloads once (~120 MB)." in result.output
 
 
-@pytest.mark.parametrize(("preset", "size"), [("minilm", "~490 MB"), ("ultrafast", "~250 MB")])
+@pytest.mark.parametrize(
+    ("preset", "size"), [("onnx", "~900 MB"), ("minilm", "~490 MB"), ("ultrafast", "~250 MB")]
+)
 def test_verify_announces_the_minilm_download(monkeypatch, preset, size):
     """onnx/model.onnx or the Core ML package, plus the tokenizer (17 MB)."""
     from privaite import verify as verify_module
     from privaite.verify import PLANTED, Finding, VerificationResult
 
-    def fake_verify(preset: str = "onnx") -> VerificationResult:
+    def fake_verify(preset: str = "adaptive") -> VerificationResult:
         return VerificationResult(
             preset=preset,
             direct=[Finding(v, t, w, on_the_wire=True) for v, t, w in PLANTED],

@@ -39,11 +39,13 @@ the proxy. `--json` carries them as `startup_ms` and `request_ms`, next to
 
 The `direct` column is the baseline: it is also what a text-only guardrail
 forwards for the two structured fields, since those never pass through its
-scrubber. `--preset light` skips the model download at the cost of recall, and
-this demo shows the cost: with the default settings `light` leaves `Marie Dupont`
-in the message text, so the command prints that line as `LEAK` and exits
-non-zero. `light` has no contextual model, and it only trusts spaCy's names for
-the first configured language, which is French by default.
+scrubber.
+
+With the default `adaptive` preset the command also starts the background learner
+on a temporary database and sends a name that no rule and no dictionary knows
+until it comes out masked. The line `A name no rule knows, masked after background
+learning: yes` is that check. It also means that the first mention went out as it
+was: that is how this preset works. `--preset onnx` checks the large model instead.
 
 This output is what to paste into an issue when something leaks, and it is
 reproducible by anyone without your setup or your data.

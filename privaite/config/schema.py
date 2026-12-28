@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import ipaddress
+import os
 import re
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
@@ -433,6 +435,47 @@ _ONNX_PRESIDIO_ENTITIES = [
     "UK_NHS",
 ]
 
+_ADAPTIVE_PRESIDIO_ENTITIES = [
+    "SECRET",
+    "EMAIL_ADDRESS",
+    "CREDIT_CARD",
+    "IBAN_CODE",
+    "PHONE_NUMBER",
+]
+_ADAPTIVE_DISABLED_RECOGNIZERS = ["FrenchDateRecognizer", "ContextualLocationRecognizer"]
+_ADAPTIVE_PATTERNS = [
+    ("SECRET", r"(?<![A-Za-z0-9])(?P<value>(?-i:(?:SK|AC)[0-9a-f]{32}))(?![A-Za-z0-9])"),
+    ("SECRET", r"(?<![0-9])(?P<value>[0-9]{8,10}:AA[A-Za-z0-9_-]{33})(?![A-Za-z0-9_-])"),
+    ("SECRET", r"(?:vless|vmess|trojan|ss)://(?P<value>[^@\s/?#]{8,})@"),
+    ("SECRET", r"[?&](?:pbk|sid|password|psk)=(?P<value>[A-Za-z0-9_+/=-]{4,})"),
+    (
+        "SECRET",
+        r'"?(?:private_?key|public_?key|short_?id)"?\s*[:=]\s*"?(?P<value>[A-Za-z0-9_+/=-]{8,})',
+    ),
+    ("GOV_ID", r"паспорт\w*[^\n\d]{0,30}(?P<value>\d{2}\s?\d{2}[^\n\d]{0,12}\d{6})(?!\d)"),
+    ("GOV_ID", r"серия\s*(?P<value>\d{2}\s?\d{2}\s*(?:№|номер|n)?\s*\d{6})(?!\d)"),
+]
+# Product names the learner would otherwise learn as people.
+_ADAPTIVE_ALLOWED = (
+    "Claude Code",
+    "Open WebUI",
+    "Privacy Filter",
+    "Apple Silicon",
+    "Neural Engine",
+    "Visual Studio",
+)
+
+
+def state_dir() -> Path:
+    """Where preset: adaptive keeps its key, database and queue."""
+    return Path(os.environ.get("PRIVAITE_STATE_DIR") or Path.home() / ".privaite")
+
+
+def _set_defaults(model: BaseModel, **values: object) -> None:
+    for name, value in values.items():
+        if name not in model.model_fields_set:
+            setattr(model, name, value)
+
 
 class AdaptiveConfig(StrictModel):
     enabled: bool = False
@@ -443,6 +486,8 @@ class AdaptiveConfig(StrictModel):
     pre_scan: bool = False
     foreground_profile: Literal["standard", "fast"] = "standard"
     external_learner: bool = False
+    # The server starts the external learner itself instead of expecting one.
+    start_learner: bool = False
     shared_policy: bool = False
     cache_bytes: int = Field(default=100 * 1024 * 1024, ge=0, le=100 * 1024 * 1024)
     queue_disk_bytes: int = Field(default=1024**3, ge=1, le=10 * 1024**3)
@@ -525,11 +570,59 @@ class PIIConfig(StrictModel):
                     self.detectors.minilm.backend = "coreml"
                 if "nlp_engine" not in self.detectors.presidio.model_fields_set:
                     self.detectors.presidio.nlp_engine = "blank"
+        elif self.preset == "adaptive":
+            self._apply_adaptive_preset()
         else:
             raise ValueError(
                 f"Unknown PII preset '{self.preset}'. "
-                "Valid presets: light, standard, full, onnx, max, minilm, ultrafast"
+                "Valid presets: light, standard, full, onnx, max, minilm, ultrafast, "
+                "adaptive"
             )
+
+    def _apply_adaptive_preset(self) -> None:
+        """Rules and a name dictionary answer at once; a MiniLM learner in its own
+        process teaches the proxy new names, secrets and addresses through a local database."""
+        d = self.detectors
+        for name in ("onnx", "bert_ner", "mlmodel", "gliner"):
+            if getattr(d, name).enabled:
+                raise ValueError(
+                    f"preset: adaptive does not run detectors.{name}; set preset: onnx to use it"
+                )
+        d.presidio.enabled = d.minilm.enabled = d.dictionary.enabled = True
+        _set_defaults(
+            d.presidio,
+            nlp_engine="blank",
+            entities=list(_ADAPTIVE_PRESIDIO_ENTITIES),
+            disabled_recognizers=list(_ADAPTIVE_DISABLED_RECOGNIZERS),
+        )
+        _set_defaults(
+            d.minilm,
+            backend="onnx_int8",
+            label_mapping={"PERSON": "PERSON", "SECRET": "SECRET", "ADDRESS": "LOCATION"},
+        )
+        _set_defaults(d.dictionary, path=str(Path(__file__).parents[1] / "data" / "names.tsv"))
+        _set_defaults(self.detection_cache, enabled=True)
+        state = state_dir()
+        _set_defaults(
+            self.adaptive,
+            enabled=True,
+            pre_scan=False,
+            foreground_profile="fast",
+            external_learner=True,
+            start_learner=True,
+            shared_policy=True,
+            database_read_only=True,
+            database=str(state / "signatures.db"),
+            key_file=str(state / "signatures.key"),
+        )
+        for entity_type, pattern in _ADAPTIVE_PATTERNS:
+            custom = CustomPatternConfig(entity_type=entity_type, pattern=pattern)
+            if custom not in self.custom_patterns:
+                self.custom_patterns.append(custom)
+        for value in _ADAPTIVE_ALLOWED:
+            entry = AllowListEntry(value=value)
+            if entry not in self.allow_list:
+                self.allow_list.append(entry)
 
     @model_validator(mode="after")
     def _validate_adaptive_config(self) -> PIIConfig:
@@ -559,6 +652,8 @@ class PIIConfig(StrictModel):
 
     def validate_adaptive(self) -> PIIConfig:
         a = self.adaptive
+        if a.start_learner and not a.external_learner:
+            raise ValueError("Adaptive start_learner requires external_learner")
         if a.shared_policy and not a.external_learner:
             raise ValueError("Adaptive shared_policy requires external_learner")
         if a.external_learner and (
@@ -603,7 +698,8 @@ class PIIConfig(StrictModel):
         ):
             raise ValueError(
                 "Adaptive requires PII, union, block on error, no blocked types, "
-                "MiniLM and rules or dictionary only"
+                "MiniLM and rules or dictionary only; for block_entities or another "
+                "model use preset: onnx"
             )
         if a.database_read_only and a.learning and not a.external_learner:
             raise ValueError("Read-only Adaptive database requires learning: false")
@@ -662,9 +758,17 @@ class PrivAiTeConfig(StrictModel):
         return self
 
     @model_validator(mode="after")
+    def _adaptive_scans_the_agent_prompt(self) -> PrivAiTeConfig:
+        if self.pii.preset == "adaptive":
+            _set_defaults(self.gateway, scrub_system=True)
+        return self
+
+    @model_validator(mode="after")
     def validate_adaptive_workers(self) -> PrivAiTeConfig:
         if self.pii.adaptive.enabled and self.server.workers != 1:
-            raise ValueError("Adaptive requires exactly one server worker")
+            raise ValueError(
+                "Adaptive requires exactly one server worker (preset: onnx allows more)"
+            )
         if self.pii.session_restore.enabled:
             try:
                 local = ipaddress.ip_address(self.server.host).is_loopback

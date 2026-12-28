@@ -19,7 +19,7 @@ providers:
       api_key: ${OPENAI_API_KEY}
 pii:
   enabled: true
-  preset: onnx    # or "light": faster, no model download, classic PII only
+  preset: adaptive    # or "onnx": a large model before every request, no learning
 ```
 
 With that file every detected type gets a reversible placeholder. The shipped
@@ -132,7 +132,7 @@ scanned surface and limits: [gateway.md](gateway.md).
 gateway:
   enabled: false    # default: off, the routes do not exist
   stage_timings: false  # optional per-request timing logs (see gateway.md)
-  scrub_system: false   # true: mask the agent's own prompt too (see gateway.md)
+  # scrub_system: true  # mask the agent's own prompt; on with preset: adaptive, off with the others
   anthropic:
     base_url: "https://api.anthropic.com/v1"
   openai_responses:                            # beta (Codex)
@@ -147,9 +147,10 @@ proxy), mount a config:
 
 ```bash
 docker run -d -p 8400:8400 \
+  -v privaite-state:/state \
   -e PRIVAITE_API_KEYS=change-me \
   -v $PWD/privaite.yaml:/app/config/privaite.yaml:ro \
-  ghcr.io/danielabelski/privaite:0.9.0
+  ghcr.io/danielabelski/privaite:0.10.0
 ```
 
 A minimal `privaite.yaml`:
@@ -163,7 +164,7 @@ providers:
       api_key: ${OPENAI_API_KEY}
 pii:
   enabled: true
-  preset: onnx
+  preset: adaptive
 ```
 
 Auth is on by default, so `PRIVAITE_API_KEYS` is required. From a clone you can
@@ -290,14 +291,15 @@ never the value.
 ```yaml
 pii:
   block_entities: []                     # default: block nothing, mask everything
-  # block_entities: ["US_SSN", "CREDIT_CARD"]  # opt-in: reject these outright
+  # preset: onnx                         # the default preset, adaptive, cannot block
+  # block_entities: ["US_SSN", "CREDIT_CARD"]  # reject these outright
 ```
 
 Types not listed are still masked as usual, so blocking is purely additive on top
 of the default behavior.
 
 The proxy refuses to start if a listed type cannot be emitted by any enabled
-detector (for example `US_PASSPORT` under the default `onnx` preset): a block
+detector (for example `US_PASSPORT` under the `onnx` preset): a block
 rule that can never fire would be silently unenforceable. Fix it by removing the
 type or enabling a detector that produces it (a `label_mapping` value, a Presidio
 entity, or a `custom_patterns` entity type).
@@ -350,7 +352,7 @@ Small changes to a log header no longer force identical windows farther down tha
 log to be evaluated again when several tool results appear in the same request.
 The model, window size, overlap, thresholds and scan coverage stay the same.
 
-This is separate from the opt-in cache below. Each outer engine or gateway scrub
+This is separate from the detection cache below. Each outer engine or gateway scrub
 call gets its own bounded cache (128 windows). Keys are salted hashes of the
 session identity and the exact input tensors, including their shapes and masks.
 Only per-token detection labels and confidence scores are kept. Text, input token
@@ -400,7 +402,7 @@ drops to well under a second from turn 2 on, with byte-identical output.
 ```yaml
 pii:
   detection_cache:
-    enabled: false      # default: off (see the threat model)
+    enabled: true       # default with preset: adaptive; off with the others (see the threat model)
     max_entries: 4096   # LRU bound
     ttl_seconds: 1800   # entries expire after 30 minutes (swept on the next write)
 ```
@@ -424,7 +426,7 @@ rule spans independently of signature revisions. A signature revision
 invalidates the merged verdict, not the detector results. Structured-secret
 span metadata is also reused by request-local credential propagation.
 
-Why it is off by default: with the cache enabled, PII-derived metadata (hashes,
+Why it is off with the other presets: with the cache enabled, PII-derived metadata (hashes,
 positions, types) survives in process memory up to `ttl_seconds` after a
 request ends, instead of nothing outliving the request. An expired entry is
 never served again; it is removed from memory on the first cache write after
@@ -436,7 +438,58 @@ including the multi-user dedup timing side channel, is spelled out in the
 [agent CLI gateway](gateway.md) or any client that resends conversation
 history; leave it off if the stricter memory posture matters more than latency.
 
+## Adaptive preset (the default)
+
+```yaml
+pii:
+  preset: adaptive
+```
+
+A server uses this preset when its config names none, and both shipped configs name
+it. It works on two paths:
+
+- **Synchronous, before the request leaves:** rules, the name dictionary, your
+  `custom_patterns` and every value learned so far. No model runs here.
+- **Asynchronous, after it:** the request goes into an encrypted queue. MiniLM reads
+  it in a separate process and stores new names, secrets and street addresses in the database, which
+  the synchronous path checks on the next request.
+
+The server starts that learner process itself and stops it when it stops. On its first start the learner
+creates what it needs in `PRIVAITE_STATE_DIR` (`/state` in the image, `~/.privaite`
+elsewhere), readable by the owner only:
+
+| File | Content |
+|---|---|
+| `signatures.key` | the random 32-byte key; without it the other files are useless |
+| `signatures.db` | keyed hashes of learned names, secrets and addresses, never the text |
+| `signatures.db.learning-queue.sqlite3` | encrypted requests that wait for the learner, deleted once learned |
+
+- **Keep the folder.** In Docker mount a named volume at `/state`. A lost key with
+  a kept database refuses to start; delete both to begin again.
+- **The key sits next to the data.** Anyone who copies the whole folder can read the
+  waiting requests. Set `adaptive.key_file` to a path on another mount to separate them.
+- **Not a synced or network folder:** SQLite needs working file locks.
+- **Several proxies** can use one state folder: the first starts the learner, the
+  others use it, and one of them takes over if it stops.
+- **What it sets:** the settings of the profile below, the built-in name dictionary,
+  patterns for a few more tokens and for Russian passports, and an allow list of
+  product names. A value you set yourself wins; your `custom_patterns` and
+  `allow_list` are added to these.
+- **The agent's own prompt is masked too:** in gateway mode it turns on
+  `gateway.scrub_system` unless you set it.
+- **What it refuses:** `block_entities`, `on_error: allow`, `strict` and other models.
+  Use `preset: onnx` for those.
+- **The Open WebUI filter and the LiteLLM guardrail** use the same scheme by default and
+  start the learner themselves.
+
+Before 0.10.0 a config without a `preset` meant `onnx`: name it to keep the old
+behavior.
+
 ## Adaptive Fast production profile
+
+The same scheme with a learner you run yourself, for example in its own container
+(`start_learner: false`, the default outside the preset).
+
 
 The production baseline uses one external MiniLM learner and a shared local
 signature store. The synchronous path is limited to structured secret rules,
@@ -697,7 +750,7 @@ first language's spaCy NER.
 
 On top of Presidio's own recognizers, PrivAiTe registers a few of its own:
 contextual names, contextual locations, structured secrets, dates, device
-identifiers (`IMEI`, `ICCID`), licence plates (`LICENSE_PLATE`) and national
+identifiers (`IMEI`, `ICCID`), licence plates (`LICENSE_PLATE`), street addresses (`LOCATION`) and national
 identity numbers (`GOV_ID`). Two things about them are worth knowing, because
 neither is obvious from the config:
 
@@ -729,7 +782,7 @@ pii:
 Accepted names: `ContextualNameRecognizer`, `FrenchDateRecognizer`,
 `ContextualLocationRecognizer`, `StructuredSecretRecognizer`,
 `DeviceIdentifierRecognizer`, `LicensePlateRecognizer`,
-`GovernmentIdRecognizer`. The list is empty by default, so secret and
+`GovernmentIdRecognizer`, `StreetAddressRecognizer`. The list is empty by default, so secret and
 contextual detection keep working unless you say otherwise. Disabling one also narrows what `block_entities` considers
 enforceable, so a rule that only that recognizer could satisfy is refused at
 boot rather than never firing. An unrecognized name is refused when the config
@@ -750,10 +803,10 @@ The built-in Hugging Face detector models are pinned to immutable commits, so a
 fresh install does not silently pick up different weights from a moving `main`
 branch:
 
-- [`openai/privacy-filter`](https://huggingface.co/openai/privacy-filter/commit/7ffa9a043d54d1be65afb281eddf0ffbe629385b): `7ffa9a043d54d1be65afb281eddf0ffbe629385b` (the default ONNX detector and the optional torch detector)
+- [`openai/privacy-filter`](https://huggingface.co/openai/privacy-filter/commit/7ffa9a043d54d1be65afb281eddf0ffbe629385b): `7ffa9a043d54d1be65afb281eddf0ffbe629385b` (the `onnx` preset and the optional torch detector)
 - [`dslim/bert-base-NER`](https://huggingface.co/dslim/bert-base-NER/commit/d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc): `d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc`
 - [`urchade/gliner_multi_pii-v1`](https://huggingface.co/urchade/gliner_multi_pii-v1/commit/1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d): `1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d`
-- [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm/commit/e7ea9dd38cd6d03198aeba57174a1d6d3a95618d): `e7ea9dd38cd6d03198aeba57174a1d6d3a95618d` (the opt-in `minilm` and `ultrafast` presets)
+- [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm/commit/e7ea9dd38cd6d03198aeba57174a1d6d3a95618d): `e7ea9dd38cd6d03198aeba57174a1d6d3a95618d` (the default `adaptive` preset, `minilm` and `ultrafast`)
 
 When changing a detector's `model_name`, also set `revision` to a commit SHA
 from that model's repository. A default SHA from a different repository fails to
@@ -787,15 +840,16 @@ detector. The Docker image bakes the default. To bake the other one,
 build with `--build-arg ONNX_VARIANT=q4f16` and set the same `onnx_variant` in
 the mounted config, otherwise the first start downloads the default.
 
-## PrivAiTe MiniLM model (opt-in)
+## PrivAiTe MiniLM model
 
-Two presets swap the Privacy Filter for PrivAiTe's own model,
+By default this model runs on the asynchronous path, in the background learner of
+[`preset: adaptive`](#adaptive-preset-the-default). Two other presets put it on the
+synchronous path, before every request, in place of the Privacy Filter:
 [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm):
 a multilingual MiniLM trained for this proxy, half the Privacy Filter's
 download (a quarter under `ultrafast`) and several times faster, on CPU and more
-so on the Apple Neural Engine. Nothing changes unless you set one of them: the default stays
-`onnx`. What they detect and how they score is in
-[detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
+so on the Apple Neural Engine. What they detect and how they score is in
+[detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
 
 ```yaml
 pii:
@@ -944,7 +998,7 @@ pii:
   detectors:
     dictionary:
       enabled: true
-      path: /app/dictionaries/names.tsv   # one "TYPE<tab>value" per line
+      path: /app/config/my-names.tsv   # one "TYPE<tab>value" per line
       require_capital: true         # default
       person_min_words: 2           # default
 ```
@@ -962,7 +1016,8 @@ also hold `SURNAME` words, one or two initials and the particles `de`, `del`,
 `de la`, `de los` and `de las`; a `SURNAME` anywhere else is ignored. Set `person_min_words: 1` for a
 list of people that must always be masked. The file is read at startup, which
 fails on a missing, empty or invalid file without echoing its content.
-`dictionaries/names.tsv`, in the image at `/app/dictionaries/names.tsv`, is a ready-made file of 90,166 first names and
+The `adaptive` preset uses the ready-made `privaite/data/names.tsv` (in the image also
+at `/app/dictionaries/names.tsv`), a file of 90,166 first names and
 surnames (EU/EEA, UK, US with its Hispanic surnames, Russia, the Balkans, Serbian in both scripts and every case), rebuilt
 by `scripts/dictionaries/build_names.py`; `scripts/dictionaries` also builds a
 file offline from a Wikidata dump and OSM extracts.
@@ -990,10 +1045,10 @@ is killed. `device: "coreml"` stays available as an explicit opt-in.
 
 The only request PrivAiTe makes on your behalf is the one to your provider.
 Two downloads happen once, on a first run outside Docker: the detection model
-from the Hugging Face Hub (about 900 MB; about 490 MB under `minilm` and 250 MB
-under `ultrafast`) and any missing spaCy language model. The Docker image
-carries the default model and spaCy models; it carries the MiniLM model only
-when built with `--build-arg MINILM=onnx` (or `onnx_int8`).
+from the Hugging Face Hub (about 120 MB under `adaptive`, 900 MB under `onnx`,
+490 MB under `minilm` and 250 MB under `ultrafast`) and any missing spaCy language model. The Docker image
+carries the models of `adaptive` and `onnx` and the spaCy models; `minilm` needs an
+image built with `--build-arg MINILM=onnx`, or `backend: onnx_int8`.
 
 Several dependencies contact a third party on their own, and since 0.7.2
 PrivAiTe turns each of them off (on an earlier version, export the variables

@@ -13,7 +13,7 @@ in a run that a given name opens.
 
     python scripts/dictionaries/build_names.py dictionaries/given_names.txt \
         dictionaries/serbian_names.txt dictionaries/us_given_names.txt \
-        dictionaries/us_surnames.txt dictionaries/names.tsv
+        dictionaries/us_surnames.txt privaite/data/names.tsv
 """
 
 import sys

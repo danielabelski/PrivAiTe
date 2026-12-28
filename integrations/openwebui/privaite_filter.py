@@ -2,9 +2,9 @@
 title: PrivAiTe PII Anonymizer
 author: crp4222, danielabelski
 author_url: https://github.com/danielabelski/PrivAiTe
-version: 0.1.25
+version: 0.1.26
 required_open_webui_version: 0.5.0
-requirements: privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz
+requirements: privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.0.tar.gz
 description: Anonymize or block PII (text, tool calls, multimodal) before it reaches the provider.
 """
 
@@ -12,15 +12,14 @@ description: Anonymize or block PII (text, tool calls, multimodal) before it rea
 # outgoing request and stashes the mapping in __metadata__; outlet() reads that
 # mapping back and restores the real values in the assistant reply.
 #
-# Note: this pulls Presidio and spaCy into Open WebUI's environment and downloads
-# the spaCy models for the chosen languages on first use (en_core_web_lg alone is
-# ~560MB). The default "onnx" preset also downloads the Privacy Filter model on
-# first use, so the first request after enabling it can be slow, and on a
-# memory-constrained instance it can be killed outright: an external user had to
-# bake privaite and en_core_web_lg into his Open WebUI image to get past an
-# out-of-memory kill on that first request. Pre-install them (see the README),
-# set the preset valve to "light" to skip the ONNX model, or run PrivAiTe as a
-# standalone proxy and point your connection at it instead.
+# The default "adaptive" preset masks each request with rules, a name dictionary and
+# learned values, and starts one background process where the MiniLM model learns new
+# names, secrets and addresses. Its key and database live in PRIVAITE_STATE_DIR
+# (~/.privaite by default): keep that folder on a volume. The first request waits for
+# a ~120 MB model download. The other presets download spaCy models on first use
+# (en_core_web_lg alone is ~560MB) and "onnx" the Privacy Filter model (~900MB) too,
+# which can get a memory-constrained instance killed: pre-install them (see the
+# README) or run PrivAiTe as a standalone proxy.
 
 from __future__ import annotations
 
@@ -94,32 +93,45 @@ def _require_preset(config_cls: Any, preset: str) -> None:
 
 
 # The presets this filter offers; an unknown valve value falls back to "light".
-_PRESETS = ("light", "onnx", "minilm", "ultrafast")
+_PRESETS = ("adaptive", "light", "onnx", "minilm", "ultrafast")
 
 
 class Filter:
     class Valves(BaseModel):
         preset: str = Field(
-            default="onnx",
-            description="'onnx' (full, secrets), 'light' (fast), 'minilm' (PrivAiTe's own model, "
-            "CPU) or 'ultrafast' (that model on the Apple Neural Engine, macOS only)",
+            default="adaptive",
+            description="'adaptive' (rules at once, MiniLM learns in the background), 'onnx' (a "
+            "large model before every request), 'light' (rules and spaCy), 'minilm' (PrivAiTe's "
+            "own model before every request) or 'ultrafast' (the same on the Apple Neural "
+            "Engine, macOS only)",
         )
-        languages: str = Field(default="en,fr", description="Comma-separated spaCy languages.")
+        languages: str = Field(
+            default="",
+            description="Comma-separated languages. Empty: en,ru,fr,de,es,pt with 'adaptive', "
+            "en,fr with the other presets.",
+        )
         deanonymize: bool = Field(default=True, description="Restore PII in the response.")
         block_entities: str = Field(
             default="",
             description="Comma-separated PII TYPES to reject outright, e.g. "
-            "US_SSN,CREDIT_CARD. Empty (default) masks everything instead.",
+            "US_SSN,CREDIT_CARD. Empty (default) masks everything instead. The 'adaptive' "
+            "preset cannot reject: pick another one to use this.",
         )
 
     def __init__(self) -> None:
         self.valves = self.Valves()
         self._engine: Any = None
         self._engine_key: Any = None
+        self._learner: Any = None
         self._lock: Any = None
 
     def _languages(self) -> list[str]:
-        return [lang.strip() for lang in self.valves.languages.split(",") if lang.strip()]
+        chosen = [lang.strip() for lang in self.valves.languages.split(",") if lang.strip()]
+        if chosen:
+            return chosen
+        if self.valves.preset == "adaptive":
+            return ["en", "ru", "fr", "de", "es", "pt"]
+        return ["en", "fr"]
 
     def _block_entities(self) -> list[str]:
         return [e.strip() for e in self.valves.block_entities.split(",") if e.strip()]
@@ -172,6 +184,17 @@ class Filter:
                 deanonymization=DeanonymizationConfig(enabled=self.valves.deanonymize),
                 block_entities=block_entities,
             )
+            learner = None
+            if preset == "adaptive":
+                # MiniLM learns in its own process; the first start creates the key and
+                # the database and downloads the model (~120 MB).
+                from privaite.pii.learner_process import LearnerProcess
+
+                learner = LearnerProcess.for_policy(config)
+                await asyncio.to_thread(learner.start)
+            if self._learner is not None:
+                await asyncio.to_thread(self._learner.stop)
+            self._learner = learner
             engine = PIIEngine(config)
             try:
                 await engine.initialize()

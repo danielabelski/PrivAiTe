@@ -35,8 +35,8 @@ The [reproducible benchmark](https://github.com/crp4222/privaite-bench) runs the
 
 | | User message | Multimodal part | Tool-call arguments | Tool result |
 |---|---|---|---|---|
-| PrivAiTe `minilm` (opt-in) | **0.0%** | **0.0%** | **8.1%** | **0.0%** |
-| PrivAiTe `onnx` (default) | 5.4% | 5.4% | 13.5% | 5.4% |
+| PrivAiTe `minilm` | **0.0%** | **0.0%** | **8.1%** | **0.0%** |
+| PrivAiTe `onnx` | 5.4% | 5.4% | 13.5% | 5.4% |
 | LiteLLM Presidio guardrail | 16.2% | 16.2% | 100% | 16.2% |
 | Kiji Privacy Proxy 1.6.4 | 24.3% | 100% | 100% | 24.3% |
 

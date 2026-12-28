@@ -44,12 +44,11 @@ providers:
 # Agent CLI gateway (opt-in, off by default): native routes for Claude Code
 # (Anthropic Messages, validated live) and Codex (OpenAI Responses, beta).
 # Gateway routes relay the client's own provider credentials as-is; PrivAiTe
-# injects and validates no key there. Enable pii.detection_cache below for
-# agent sessions. See docs/gateway.md.
+# injects and validates no key there. See docs/gateway.md.
 # gateway:
 #   enabled: true
 #   stage_timings: false                      # value-free per-request timing logs
-#   scrub_system: false                      # true: mask the agent's system prompt too
+#   scrub_system: true                       # mask the agent's own prompt (on with preset: adaptive)
 #   count_tokens_cache:                     # off by default; exact counts only
 #     enabled: true                          # hits skip upstream auth revalidation
 #     max_entries: 4096
@@ -61,34 +60,26 @@ providers:
 
 pii:
   enabled: true
-  # Full ONNX suite (default): 72.7% of direct identifiers fully masked on
-  # privaite-bench, at a median 196 ms of in-process detection per benchmark
-  # document (README benchmark; that is detection time on one document, not
-  # end-to-end request latency, and it is hardware-dependent). Detects everything
-  # including secrets and passwords; downloads the ONNX model on first run. Use
-  # "light" for the fast Presidio-only path (44.8%, 60 ms per document on the same
-  # corpora). Do NOT pin detectors.presidio.entities below on the light path: it
-  # restricts detection to only those types.
-  # Opt-in, PrivAiTe's own model in place of the Privacy Filter (see the minilm
-  # block below): "minilm" (any platform, CPU) or "ultrafast" (macOS, Apple
-  # Neural Engine, pip install 'privaite[ane]'). Leave "onnx" to keep today's
-  # behavior.
-  preset: "onnx"
+  # The default: two paths and a learning database.
+  # Synchronous, before the request leaves: rules, a name dictionary and everything
+  # learned so far. No model, a few milliseconds.
+  # Asynchronous, after it: the MiniLM model studies the text in its own process and
+  # stores new names, secrets and addresses in the database for the next request.
+  # The first start creates the key, the database and the queue in PRIVAITE_STATE_DIR
+  # (/state in the image, ~/.privaite elsewhere): keep that folder. An unknown value
+  # can pass until it is learned.
+  # "onnx" checks every request with a large model first: slower, more memory, finds
+  # more at the first mention, learns nothing. All presets: docs/detection.md#presets
+  preset: "adaptive"
 
   detectors:
     presidio:
       enabled: true
-      languages: ["fr", "en"]
-      score_threshold: 0.4
-      # entities: leave unset. The onnx preset automatically scopes Presidio to
-      # the types it is precise at (the ONNX model covers the rest). Only pin an
-      # allowlist for advanced tuning, and never on preset: "light".
-      # nlp_engine: "spacy"  # "blank": no spaCy model, faster, no spaCy NER
-      #                      # (the ultrafast preset's choice; names then come
-      #                      # from the model only)
+      # Which languages' words and phone formats the rules know; this is the default.
+      languages: ["en", "ru", "fr", "de", "es", "pt"]
 
-    # ONNX privacy-filter detector. This is what preset: "onnx" turns on (the
-    # default). The preset enables it automatically; uncomment to tune it.
+    # ONNX privacy-filter detector. preset: "onnx" enables it
+    # automatically; uncomment to tune it.
     # onnx:
     #   enabled: true
     #   model_name: "openai/privacy-filter"
@@ -167,30 +158,19 @@ pii:
     fuzzy_matching: false
     fuzzy_threshold: 0.85
 
-  # Detection cache for clients that resend the whole conversation every turn
-  # (agent CLIs: Claude Code, Codex). Caches merged detection spans per exact
-  # text leaf: salted hashes and span metadata only, never text or PII values.
-  # Off by default; enabling it lets PII-derived metadata live in process
-  # memory up to ttl_seconds after a request ends. See the README threat model.
-  detection_cache:
-    enabled: false
-    max_entries: 4096
-    ttl_seconds: 1800
-
-  # Production Adaptive Fast policy (requires a running shared learner and
-  # private local state/key mounts; see docs/configuration.md).
-  # Use with preset: minilm and detection_cache.enabled: true.
-  # adaptive:
+  # The adaptive preset turns on the detection cache (salted hashes and span
+  # metadata only, never text) for clients that resend the whole conversation.
+  # detection_cache:
   #   enabled: true
-  #   pre_scan: false
-  #   foreground_profile: fast
-  #   external_learner: true
-  #   learning: true
-  #   database_read_only: true
+  #   max_entries: 4096
+  #   ttl_seconds: 1800
+
+  # Where the adaptive preset keeps its state, and an external learner of your own
+  # instead of the one it starts: docs/configuration.md#adaptive-preset-the-default
+  # adaptive:
   #   database: /state/signatures.db
-  #   key_file: /key/signatures.key
-  #   cache_bytes: 104_857_600
-  #   queue_disk_bytes: 1_073_741_824
+  #   key_file: /state/signatures.key
+  #   start_learner: true
 
   # Dry-run inspection endpoint (POST /v1/pii/inspect): returns the detections
   # for a text you submit, without forwarding anything to any provider and

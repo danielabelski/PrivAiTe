@@ -85,6 +85,20 @@ def _apply_session_restore(raw: object) -> object:
     return raw
 
 
+def _apply_default_preset(raw: object) -> object:
+    """A server without a preset runs the two-path scheme. `PIIConfig` keeps its own
+    default, because building one does not start the learner."""
+    if isinstance(raw, dict):
+        pii = raw.setdefault("pii", {})
+        if isinstance(pii, dict) and pii.get("enabled") is not False:
+            pii.setdefault("preset", "adaptive")
+    return raw
+
+
+def _prepare(raw: object) -> object:
+    return _apply_default_preset(_apply_session_restore(_apply_adaptive_pre_scan(raw)))
+
+
 def load_config(path: str | Path | None = None) -> PrivAiTeConfig:
     # override=False so the explicit environment (e.g. PRIVAITE_CONFIG_PATH set by
     # the CLI from --config) wins over .env; .env only fills in variables that are
@@ -106,12 +120,12 @@ def load_config(path: str | Path | None = None) -> PrivAiTeConfig:
             "No config file at default path %s; starting with built-in defaults (0 providers)",
             path,
         )
-        return PrivAiTeConfig.model_validate(_apply_session_restore(_apply_adaptive_pre_scan({})))
+        return PrivAiTeConfig.model_validate(_prepare({}))
 
     with open(path, encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
 
-    interpolated = _apply_session_restore(_apply_adaptive_pre_scan(_interpolate_env_vars(raw)))
+    interpolated = _prepare(_interpolate_env_vars(raw))
     try:
         return PrivAiTeConfig.model_validate(interpolated)
     except ValidationError as exc:

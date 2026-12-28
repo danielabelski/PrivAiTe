@@ -31,8 +31,10 @@ RUN python -m spacy download en_core_web_lg && \
 # Run as a non-root user. Created BEFORE the model prefetch below so the Hugging
 # Face cache is written into a directory that user owns; otherwise the container
 # would re-download the model on every start.
-RUN useradd --create-home --uid 10001 privaite
-ENV HF_HOME=/home/privaite/.cache/huggingface
+RUN useradd --create-home --uid 10001 privaite && \
+    install -d -o privaite -g privaite -m 700 /state
+ENV HF_HOME=/home/privaite/.cache/huggingface \
+    PRIVAITE_STATE_DIR=/state
 USER privaite
 
 # Pre-download the default ONNX Privacy Filter model and tokenizer so the
@@ -44,18 +46,20 @@ ARG ONNX_VARIANT=""
 RUN python -c "import os; from privaite.config.schema import OnnxDetectorConfig; from privaite.pii.detector_onnx import download_onnx_model; config = OnnxDetectorConfig(); download_onnx_model(repo_id=config.model_name, variant=os.environ.get('ONNX_VARIANT') or config.onnx_variant, revision=config.revision)" && \
     python -c "from privaite.config.schema import OnnxDetectorConfig; from transformers import AutoTokenizer; config = OnnxDetectorConfig(); AutoTokenizer.from_pretrained(config.model_name, revision=config.revision, trust_remote_code=config.trust_remote_code)"
 
-# --build-arg MINILM=onnx (or onnx_int8) also bakes PrivAiTe's MiniLM model for
-# preset: minilm, so that preset starts offline too. Off by default: the
-# default preset does not use it, and it adds about 490 MB (120 MB for
-# onnx_int8). The mounted config then needs the same pii.detectors.minilm.backend.
-ARG MINILM=""
+# The MiniLM model of preset: adaptive (the default), about 120 MB, with its
+# license files. --build-arg MINILM=onnx bakes the fp32 export instead, for
+# preset: minilm; --build-arg MINILM= leaves the model out.
+ARG MINILM="onnx_int8"
 RUN if [ -n "$MINILM" ]; then \
-      python -c "import os; from privaite.config.schema import MiniLMDetectorConfig; from privaite.pii.detector_minilm import BACKEND_FILES, download_minilm_files; config = MiniLMDetectorConfig(); download_minilm_files(config.model_name, ('config.json',) + BACKEND_FILES[os.environ['MINILM']], revision=config.revision)" && \
+      python -c "import os; from privaite.config.schema import MiniLMDetectorConfig; from privaite.pii.detector_minilm import BACKEND_FILES, download_minilm_files; config = MiniLMDetectorConfig(); download_minilm_files(config.model_name, ('config.json', 'LICENSE', 'NOTICE') + BACKEND_FILES[os.environ['MINILM']], revision=config.revision)" && \
       python -c "from privaite.config.schema import MiniLMDetectorConfig; from transformers import AutoTokenizer; config = MiniLMDetectorConfig(); AutoTokenizer.from_pretrained(config.model_name, revision=config.revision)"; \
     fi
 
 COPY config/ config/
-COPY dictionaries/names.tsv dictionaries/README.md dictionaries/
+COPY privaite/data/names.tsv dictionaries/README.md dictionaries/
+
+# The key, the learned signatures and the queue of preset: adaptive.
+VOLUME /state
 
 EXPOSE 8400
 

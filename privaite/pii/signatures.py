@@ -7,6 +7,7 @@ import re
 import sqlite3
 from collections import Counter, OrderedDict, deque
 from collections.abc import Collection, Iterable, Iterator
+from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 from types import TracebackType
@@ -91,6 +92,68 @@ def _is_title_name_word(word: str) -> bool:
     if not all(c.isalpha() or c in "-'\u2019" for c in word):
         return False
     return not any(a.isupper() and b.isupper() for a, b in pairwise(word))
+
+
+def join_split_spans(text: str, entities: Iterable[PIIEntity]) -> list[PIIEntity]:
+    """The model reports a given name and a surname, or a street and its house
+    number, as two spans, and neither alone is learnable: join them across one
+    space. Two full names, or two places, stay apart."""
+    joined: list[PIIEntity] = []
+    for entity in sorted(entities, key=lambda e: (e.start, e.end)):
+        last = joined[-1] if joined else None
+        if (
+            last is not None
+            and last.entity_type == entity.entity_type
+            and text[last.end : entity.start] == " "
+            and _are_parts(last, entity)
+        ):
+            joined[-1] = replace(
+                last,
+                end=entity.end,
+                text=text[last.start : entity.end],
+                score=(max if entity.entity_type == "LOCATION" else min)(last.score, entity.score),
+            )
+        else:
+            joined.append(entity)
+    return joined
+
+
+def _are_parts(left: PIIEntity, right: PIIEntity) -> bool:
+    if left.entity_type == "PERSON":
+        return not (" " in left.text and " " in right.text)
+    return left.entity_type == "LOCATION" and left.text.isdigit() != right.text.isdigit()
+
+
+_UNIT = r"(?:apt|apartment|suite|ste|unit|floor|fl|room|rm|no|box|piso|int|depto|кв|оф|эт)\b"
+_STREET_WORD = rf"(?!(?i:{_UNIT}))[^\W\d_][\w'-]*"
+_STREET_CORE = re.compile(
+    rf"(?<![\w-])\d{{1,5}}[A-Za-z]?"
+    rf"(?:[ \t]+(?:\d{{1,3}}(?:st|nd|rd|th)|{_STREET_WORD}))"
+    rf"(?:[ \t]+{_STREET_WORD}){{1,2}}(?![\w-])"
+    rf"|(?<![\w-])(?:{_STREET_WORD}[ \t]+){{1,3}}(?!(?:19|20)\d\d\b)"
+    r"\d{1,4}[A-Za-zА-Яа-я]?(?![\w-])"
+)
+
+
+def street_addresses(text: str, entities: Iterable[PIIEntity]) -> list[PIIEntity]:
+    """Keep of each LOCATION span only the street with its house number.
+
+    A place without a number does not point at a person, and a signature holds at
+    most four words without punctuation, so "742 Evergreen Terrace, Springfield" is
+    learned as "742 Evergreen Terrace" and a longer street by the words next to
+    its number."""
+    kept = []
+    for entity in entities:
+        if entity.entity_type != "LOCATION":
+            kept.append(entity)
+            continue
+        for match in _STREET_CORE.finditer(text, entity.start, entity.end):
+            if any(_is_title_name_word(word) and len(word) > 3 for word in match.group().split()):
+                kept.append(
+                    replace(entity, start=match.start(), end=match.end(), text=match.group())
+                )
+                break
+    return kept
 
 
 def is_learnable_signature(text: str, entity: PIIEntity) -> bool:

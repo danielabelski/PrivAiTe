@@ -3,6 +3,7 @@ from __future__ import annotations
 import ipaddress
 import os
 import sqlite3
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import BinaryIO
 
@@ -58,24 +59,34 @@ def serve(config_path: str | None, host: str | None, port: int | None, reload: b
     if reload:
         click.echo("Auto-reload enabled (dev mode)")
 
-    uvicorn.run(
-        "privaite.app:create_app",
-        host=run_host,
-        port=run_port,
-        workers=config.server.workers,
-        log_level=config.server.log_level,
-        factory=True,
-        proxy_headers=not config.pii.session_restore.enabled,
-        reload=reload,
-        reload_dirs=["privaite", "config"] if reload else None,
-    )
+    learner: AbstractContextManager[object] = nullcontext()
+    if config.pii.enabled and config.pii.adaptive.start_learner:
+        from privaite.pii.learner_process import LearnerProcess
+
+        path = config_path or os.environ.get("PRIVAITE_CONFIG_PATH", "config/privaite.yaml")
+        learner = LearnerProcess(path, config.pii.adaptive)
+        click.echo(f"Background learning: on, database {config.pii.adaptive.database}")
+        click.echo("Starting the learner (the first start downloads its model, ~120 MB)")
+
+    with learner:
+        uvicorn.run(
+            "privaite.app:create_app",
+            host=run_host,
+            port=run_port,
+            workers=config.server.workers,
+            log_level=config.server.log_level,
+            factory=True,
+            proxy_headers=not config.pii.session_restore.enabled,
+            reload=reload,
+            reload_dirs=["privaite", "config"] if reload else None,
+        )
 
 
 @main.command("verify")
 @click.option(
     "--preset",
-    default="onnx",
-    help="Detection preset to exercise (default: onnx, the shipped default).",
+    default="adaptive",
+    help="Detection preset to exercise (default: adaptive, as in the shipped configs).",
 )
 @click.option("--json", "as_json", is_flag=True, help="Machine-readable output.")
 def verify_command(preset: str, as_json: bool) -> None:
@@ -87,7 +98,12 @@ def verify_command(preset: str, as_json: bool) -> None:
     """
     from privaite.verify import format_report, verify
 
-    downloads = {"onnx": "~900 MB", "minilm": "~490 MB", "ultrafast": "~250 MB"}
+    downloads = {
+        "adaptive": "~120 MB",
+        "onnx": "~900 MB",
+        "minilm": "~490 MB",
+        "ultrafast": "~250 MB",
+    }
     if preset in downloads:
         click.echo(
             f"Using preset {preset}; the detection model downloads once ({downloads[preset]}).",

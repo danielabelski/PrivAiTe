@@ -1164,12 +1164,12 @@ async def test_the_detector_masks_the_whole_word():
     assert [e.text for e in await detector.detect("hi xNameA there")] == ["xNameA"]
 
 
-def test_the_docker_image_bakes_the_model_only_on_request():
-    """The default preset does not use the model: the image stays the same size
-    unless built with --build-arg MINILM=<backend>, which fetches exactly what
-    that backend loads at the pinned revision."""
+def test_the_docker_image_bakes_the_model_of_the_default_preset():
+    """The image starts offline: it carries exactly what the adaptive preset's
+    backend loads, at the pinned revision, with the model's license files."""
     dockerfile = (Path(__file__).resolve().parents[2] / "Dockerfile").read_text()
-    assert 'ARG MINILM=""' in dockerfile
+    assert 'ARG MINILM="onnx_int8"' in dockerfile
+    assert "'LICENSE', 'NOTICE'" in dockerfile
     assert 'if [ -n "$MINILM" ]' in dockerfile
     assert "BACKEND_FILES[os.environ['MINILM']]" in dockerfile
     assert "revision=config.revision" in dockerfile.split("ARG MINILM")[1]

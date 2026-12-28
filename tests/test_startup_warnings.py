@@ -91,6 +91,6 @@ async def test_light_preset_warning_quotes_the_published_recalls(
         logging.getLogger("privaite").removeHandler(handler)
 
     expected = sentence.format(
-        light=_published_recall("`light`"), onnx=_published_recall("`onnx` (default)")
+        light=_published_recall("`light`"), onnx=_published_recall("`onnx` (opt-in)")
     )
     assert any(expected in message for message in records), records

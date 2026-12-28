@@ -226,7 +226,7 @@ async def test_direct_router_use_one_model_and_shared_durable_queue(tmp_path, mo
             await self.release.wait()
             if value in text:
                 left = text.index(value)
-                return [PIIEntity("LOCATION", value, left, left + len(value), 0.99, "minilm")]
+                return [PIIEntity("PERSON", value, left, left + len(value), 0.99, "minilm")]
             return []
 
     def forbidden(*args, **kwargs):

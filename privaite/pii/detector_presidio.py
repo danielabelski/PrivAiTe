@@ -46,6 +46,7 @@ def build_recognizers(
     way to switch one off, since the allowlist deliberately does not scope
     them.
     """
+    from privaite.pii.recognizer_address import StreetAddressRecognizer
     from privaite.pii.recognizer_context import ContextualNameRecognizer
     from privaite.pii.recognizer_device_id import DeviceIdentifierRecognizer
     from privaite.pii.recognizer_fr_date import FrenchDateRecognizer
@@ -62,6 +63,7 @@ def build_recognizers(
         DeviceIdentifierRecognizer(supported_language=lang),
         LicensePlateRecognizer(supported_language=lang),
         GovernmentIdRecognizer(supported_language=lang),
+        StreetAddressRecognizer(supported_language=lang),
     ]
     if russian_names:
         from privaite.pii.recognizer_ru_names import RussianNameRecognizer

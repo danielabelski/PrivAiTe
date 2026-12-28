@@ -28,7 +28,7 @@ ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 
 That is real engine output with the shipped config, not a mock-up. In the reply, `<EMAIL_ADDRESS_PVT_1>` becomes the real address again, streaming included. `[SECRET]` does not come back: the shipped configs redact secrets and mask card numbers for good, a [per-type setting](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Detection runs locally and is best-effort, not a guarantee: the [threat model](https://github.com/danielabelski/PrivAiTe#threat-model) says what it does not cover.
 
-Since 0.8.0, PrivAiTe also ships its own detection model, [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm), behind two opt-in presets: `ultrafast` runs it on the Apple Neural Engine at a median 17 ms per document, and `minilm` runs it on CPU anywhere. On the public corpora the model never trained on, both mask more direct identifiers than the default ([benchmark](https://github.com/danielabelski/PrivAiTe#benchmark): 82.9% and 82.7% against 72.7%). The default does not change unless you pick one.
+By default PrivAiTe works on two paths. The **synchronous** one masks each request with rules, a name dictionary and everything learned so far, in milliseconds. The **asynchronous** one runs PrivAiTe's own model, [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm), in the background and teaches the first path new names, secrets and addresses through a local database. [How it works and what it costs](https://github.com/danielabelski/PrivAiTe#about-this-fork).
 
 ## About this fork
 
@@ -40,39 +40,34 @@ Since 0.8.0, PrivAiTe also ships its own detection model, [`crp4222/privaite-pii
 | **More secret formats**: DigitalOcean, SendGrid, Slack app, Yandex Cloud, Tavily, Groq and NVIDIA keys, temporary AWS key ids, `passphrase` fields | on by default |
 | **Device numbers and licence plates**: IMEI, ICCID and national plate formats | on by default |
 | **No model list**: every model name goes to your provider or router unchanged, and `GET /v1/models` returns its list | on in the OpenAI config below; elsewhere [`model_name: "*"`](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#any-model-of-an-upstream-router) |
-| **Russian names in every case form** | on when `ru` is in `pii.detectors.presidio.languages` |
-| **Name dictionary**: 90,166 first names and surnames from Europe, the US, Russia and the Balkans; only full names are masked, not single words | [`pii.detectors.dictionary`](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#dictionary-detector) |
+| **[Street addresses](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#street-addresses)**: a street with a house number, in English, Spanish, Russian, German, French and Portuguese | on by default |
+| **Russian names in every case form** | on by default |
+| **Name dictionary**: 90,166 first names and surnames from Europe, the US, Russia and the Balkans; only full names are masked, not single words | on by default |
 | **Name propagation**: a name found once is masked everywhere in the request | `pii.propagate_names` |
-| **Adaptive Fast**: rules answer at once, a model learns new values in the background | [production profile](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-fast-production-profile) |
+| **Two paths**: rules answer at once, and MiniLM learns new names, secrets and addresses in the background into a local database | [on by default](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-preset-the-default) |
 
 Placeholders also look different: `<PERSON_PVT_1>` here, `<PERSON_1>` in the original. The full list is in the [changelog](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md).
 
-The dictionary is inside the image. To turn it on together with name propagation, add this to your config:
-```yaml
-pii:
-  propagate_names: true
-  detectors:
-    dictionary:
-      enabled: true
-      path: /app/dictionaries/names.tsv
-```
+**How it works by default: two paths and a learning database.**
+
+| | When | What it does |
+|---|---|---|
+| **Synchronous path** | before every request leaves | Rules, a dictionary of 90,166 names and everything learned so far mask the request. No model runs here, so the median is a few milliseconds |
+| **Asynchronous path** | after the request, in a separate process | PrivAiTe's MiniLM model studies the same text and finds new names, secrets and street addresses |
+| **Learning database** | connects the two | Keeps what MiniLM found as keyed hashes, never as text. The next request with that value is masked |
+
+All of it is on without any setting: the first start creates the key, the database and the encrypted queue by itself. In gateway mode the agent's own prompt takes the same two paths.
+
+**What that costs.** A name, secret or address that no rule and no dictionary knows can reach the provider until it is learned, and nothing else is learned: birth dates, and cities or countries without a street and a number, are not masked. If finding more at the first mention matters more to you than speed, set `preset: onnx` ([compare them](https://github.com/danielabelski/PrivAiTe#benchmark)).
 
 **Do not mix the two projects.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` on Docker Hub and the Open WebUI hub listing are the original, without these changes. The fork is not on PyPI or Docker Hub. Its versions are its own from 0.9.0 on, so the same number in both projects does not mean the same code. Report problems with the fork in [its issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Image tags:** `0.9.0` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only.
-
-**Production baseline:** Adaptive Fast uses synchronous secret/name rules,
-configured structured recognizers, custom patterns and known signatures, with
-one external MiniLM learner and a shared encrypted disk queue. The accepted
-8-agent × 350,000-token synthetic canary measured maximum upstream delays of
-12.97 s cold and 3.97 s on exact replay. See the [production configuration](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-fast-production-profile).
-Unknown values may pass before learning; the measured fixture coverage does
-not guarantee detection of every credential or PII value.
+**Image tags:** `0.10.0` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only.
 
 ## See it work in one command, no API key
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.9.0 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.10.0 python -m privaite verify
 ```
 
 ```text
@@ -84,26 +79,25 @@ docker run --rm ghcr.io/danielabelski/privaite:0.9.0 python -m privaite verify
 RESULT: PASSED, every planted value was replaced before the request left.
 ```
 
-It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request straight to it and then through PrivAiTe, and prints what each request body contained: every planted value shows `LEAK` when sent directly and `clean` through the proxy. About 20 seconds on a laptop CPU once the image is pulled (it carries the detection model and takes about 4 GB on disk). It needs about 3 GB of free memory: give Docker at least 4 GB, or the check is killed or hangs. With pip, `privaite verify` does the same after the install below; its first run downloads the model (about 900 MB). It exits non-zero if a value leaks: [docs/verify.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/verify.md).
+It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request straight to it and then through PrivAiTe, and prints what each request body contained: every planted value shows `LEAK` when sent directly and `clean` through the proxy. About 30 seconds on a laptop CPU once the image is pulled (it carries the detection models and takes about 4 GB on disk). It checks the learning too: a name that no rule and no dictionary knows must be masked once the model has learned it. With pip, `privaite verify` does the same after the install below; its first run downloads the model (about 120 MB). It exits non-zero if a value leaks: [docs/verify.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/verify.md).
 
 ## Quick start
 
 **Docker:** the detection model is baked in, so it runs offline. `PRIVAITE_API_KEYS` is the key your client sends to PrivAiTe (pick any value); `OPENAI_API_KEY` is your real provider key, which stays in the container.
 ```bash
-docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.9.0
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.10.0
 ```
 
-The container is ready when `http://localhost:8400/ready` answers 200.
+The container is ready when `http://localhost:8400/ready` answers 200. The `privaite-state` volume holds the key and everything learned, so both survive an upgrade of the container. It needs about 1.5 GB of memory.
 
 **pip** (Python 3.11 to 3.13): the same proxy with the same shipped config, which forwards any model name to OpenAI.
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz"
-python -m privaite download-models
-curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.9.0/config/privaite.openai.yaml
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.0.tar.gz"
+curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.10.0/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
-The first start downloads the detection model (about 900 MB). In Windows PowerShell use `curl.exe`, and set the keys before the last command: `$env:OPENAI_API_KEY="sk-..."; $env:PRIVAITE_API_KEYS="change-me"`.
+The first start downloads the detection model (about 120 MB) and creates the key and the database in `~/.privaite`. In Windows PowerShell use `curl.exe`, and set the keys before the last command: `$env:OPENAI_API_KEY="sk-..."; $env:PRIVAITE_API_KEYS="change-me"`.
 
 **Connect:** point any OpenAI-compatible client at `http://localhost:8400/v1` with the key `change-me` (from Open WebUI running in Docker: `http://host.docker.internal:8400/v1`). For Ollama, Azure or any other provider, [write your own config](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md) and [mount it in Docker](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#docker-with-a-custom-config). Client snippets are in [`examples/`](https://github.com/danielabelski/PrivAiTe/tree/main/examples/).
 
@@ -117,43 +111,41 @@ gateway:
   enabled: true
   anthropic:
     base_url: "https://api.anthropic.com/v1"
-pii:
-  detection_cache:
-    enabled: true
 ```
 
 Start it on localhost only, then run `ANTHROPIC_BASE_URL=http://localhost:8400 claude` (PowerShell: `$env:ANTHROPIC_BASE_URL="http://localhost:8400"; claude`):
 ```bash
-docker run -d -p 127.0.0.1:8400:8400 -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.9.0
+docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.10.0
 ```
 
-The detection cache is there because agent CLIs resend the whole conversation every turn (the [threat model](https://github.com/danielabelski/PrivAiTe/blob/main/docs/threat-model.md) spells out its memory tradeoff). Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). In wire-level captures of real sessions on a repository with 24 planted values, Claude Code sent 24 of 24 to its provider and Codex 20 of 24 when run directly. Through the gateway, none reached it on the small fixture and 2 of 24 did on a larger session: [the measurement](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
+Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). In wire-level captures of real sessions on a repository with 24 planted values, Claude Code sent 24 of 24 to its provider and Codex 20 of 24 when run directly. Through the gateway with the `onnx` preset, none reached it on the small fixture and 2 of 24 did on a larger session; the default `adaptive` preset was not measured there: [the measurement](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
 
 - **Measured, not promised.** Those numbers do not establish zero leaks on arbitrary agent traffic.
 - **It protects the egress, not the agent.** The CLI keeps the real values in its own context and local transcripts.
-- **The agent's own prompt is not scanned.** The `system` and `instructions` fields pass through as-is, and Claude Code puts your `CLAUDE.md` there.
+- **The agent's own prompt is scanned too.** Claude Code puts your `CLAUDE.md` into the `system` field, Codex uses `instructions`; both are masked like a message. Tool definitions are not. `gateway.scrub_system: false` turns it off, and so do the other presets unless you set it to `true`.
 - **The gateway routes are open.** They accept a request that carries no `PRIVAITE_API_KEYS` value, and the server binds `0.0.0.0` by default with no rate limit: bind it to localhost or keep the port off untrusted networks.
 
 ## What it does
 
 - **It reads inside the JSON.** Tool-call arguments are parsed and scrubbed value by value; tool results and multimodal text parts are scanned like any message.
 - **It restores the reply, streaming included**, in content, tool calls and reasoning.
-- **It fails closed and stays local.** If detection errors, the request is blocked, not forwarded. Detection (Presidio plus OpenAI's open privacy-filter model) runs on your machine, with no telemetry: the [outbound connections](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#outbound-connections) page lists what the dependencies tried to send and how each is turned off.
+- **It fails closed and stays local.** If detection errors, the request is blocked, not forwarded. Detection runs on your machine, with no telemetry: the [outbound connections](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#outbound-connections) page lists what the dependencies tried to send and how each is turned off.
 
 ## Benchmark
 
 | Solution | Direct identifiers fully masked | Precision | Latency (median) | Left in tool-call arguments |
 |---|---|---|---|---|
-| `minilm` (opt-in) | **82.9%** | 83.5% | 88 ms | **8.1%** |
-| `ultrafast` (opt-in, Neural Engine) | 82.7% | **85.4%** | **17 ms** | 10.8% |
-| `onnx` (default) | 72.7% | 66.5% | 196 ms | 13.5% |
+| `adaptive` (default) | 29.1% at the first mention, about 48% once learned\*\* | **94.2%** | 6 ms\*\* | not measured |
+| `minilm` (the same model before every request) | **82.9%** | 83.5% | 88 ms | **8.1%** |
+| `ultrafast` (the same, Neural Engine) | 82.7% | **85.4%** | **17 ms** | 10.8% |
+| `onnx` (opt-in) | 72.7% | 66.5% | 196 ms | 13.5% |
 | `light` | 44.8% | 64.1% | 60 ms | 56.8% |
 | LiteLLM Presidio guardrail\* | 65.5% | 73.6% | 60 ms | 100% |
 | LLM Guard (Anonymize) | 46.4% | 51.9% | 256 ms | n/a, library |
 
-Macro average over the 3 corpora of [privaite-bench](https://github.com/crp4222/privaite-bench) that PrivAiTe's model never trained on, 627 English documents labeled by their authors: TAB (127 court judgments labeled by law students), PIILO (200 student essays labeled by humans) and Privy (300 synthetic API payloads). The benchmark's 5 other corpora are left out of this table because the model trained on their train splits; none of the other systems lists these 3 in its training data. **Direct identifiers** are names, emails, phone numbers, ID, card and account numbers, secrets and addresses; one counts only when every character of it is masked. **Precision** is the share of masked characters that belong to a labeled entity, on TAB and Privy (PIILO labels only part of its personal data). **Latency** is per document on an Apple M1 Pro, on CPU except `ultrafast`. **Left in tool-call arguments** is the share of the 37 direct identifiers in Privy's 40 JSON records that still reach the provider when the record is sent inside a tool-call argument, a small sample: LiteLLM's guardrail does not parse tool-call JSON, and LLM Guard is a library with no notion of a request. \*Its detection is Presidio's: the first three columns are Presidio 2.2.364 alone, in-process, without the guardrail's HTTP hop.
+Macro average over the 3 corpora of [privaite-bench](https://github.com/crp4222/privaite-bench) that PrivAiTe's model never trained on, 627 English documents labeled by their authors: TAB (127 court judgments labeled by law students), PIILO (200 student essays labeled by humans) and Privy (300 synthetic API payloads). The benchmark's 5 other corpora are left out of this table because the model trained on their train splits; none of the other systems lists these 3 in its training data. **Direct identifiers** are names, emails, phone numbers, ID, card and account numbers, secrets and addresses; one counts only when every character of it is masked. **Precision** is the share of masked characters that belong to a labeled entity, on TAB and Privy (PIILO labels only part of its personal data). **Latency** is per document on an Apple M1 Pro, on CPU except `ultrafast`. **Left in tool-call arguments** is the share of the 37 direct identifiers in Privy's 40 JSON records that still reach the provider when the record is sent inside a tool-call argument, a small sample: LiteLLM's guardrail does not parse tool-call JSON, and LLM Guard is a library with no notion of a request. \*Its detection is Presidio's: the first three columns are Presidio 2.2.364 alone, in-process, without the guardrail's HTTP hop. \*\*Measured on another machine (a Windows PC), so compare the latency only roughly. "Once learned" is a calculated estimate for text sent again after the model has studied it.
 
-`onnx` and `light` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them; 0.8.5 matches the original 0.8.5 detection (a password that starts like a call or a variable is reported again, MiniLM control characters no longer fail a request, and code false positives are gone: a member access is not a URL, a constant is not a place) and adds the adaptive learning fix and a maintenance command, without a new run on these corpora; 0.9.0 adds rules for national numbers, devices and plates, and this table was not measured again for it. All 8 corpora, 25 systems, per-type tables and how to rerun them: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
+`onnx` and `light` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them; 0.8.5 matches the original 0.8.5 detection (a password that starts like a call or a variable is reported again, MiniLM control characters no longer fail a request, and code false positives are gone: a member access is not a URL, a constant is not a place) and adds the adaptive learning fix and a maintenance command, without a new run on these corpora; 0.9.0 adds rules for national numbers, devices and plates, and only the `adaptive` row was measured with them. All 8 corpora, 25 systems, per-type tables and how to rerun them: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
 
 ## Integrations
 
@@ -162,20 +154,20 @@ Macro average over the 3 corpora of [privaite-bench](https://github.com/crp4222/
 
 ## Threat model
 
-PrivAiTe does **local pseudonymization**, not anonymization: by default the real-to-placeholder mapping lives in memory for the duration of a request. The opt-in loopback-only persistent restoration store retains encrypted reversible mappings for up to seven days since issuance. It protects against the provider storing, training on or logging your raw values: for everything the detector catches, the provider receives placeholders, in message text, tool-call arguments and multimodal text. It does not protect against:
+PrivAiTe does **local pseudonymization**, not anonymization: by default the real-to-placeholder mapping lives in memory for the duration of a request. The default preset also keeps keyed hashes of learned values and an encrypted queue of requests waiting to be studied on disk, with their key in the same folder: protect that folder. The opt-in loopback-only persistent restoration store retains encrypted reversible mappings for up to seven days since issuance. It protects against the provider storing, training on or logging your raw values: for everything the detector catches, the provider receives placeholders, in message text, tool-call arguments and multimodal text. It does not protect against:
 
 - **Missed detections.** Detection is statistical; a value it does not recognize reaches the provider (see the [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)).
 - **Unrecognized secret formats:** unknown field names, encoded or split values, bare values without their field context.
 - **Re-identification.** The surrounding text can stay identifying ("the CEO of `<ORG_PVT_1>` who resigned in March"), and the provider can correlate requests within a session.
 - **A compromised local machine.** The mapping and the raw text live in local memory.
 - **A model inventing a value** instead of copying a placeholder: nothing can be restored then.
-- **The agent itself, in gateway mode.** The CLI keeps the real values locally, and its own prompt is relayed unscanned.
+- **The agent itself, in gateway mode.** The CLI keeps the real values locally, and its tool definitions are relayed unscanned.
 
 For GDPR or HIPAA, treat this as pseudonymization plus transfer minimization; you remain the data controller. The full version, including what the optional detection cache keeps in memory: [docs/threat-model.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/threat-model.md).
 
 ## Docs
 
-- **Presets:** `onnx` is the default. `light` is faster and needs no model download, but it misses names and secrets the default finds. `minilm` and `ultrafast` are opt-in: they run PrivAiTe's own model in place of the Privacy Filter, `ultrafast` on the Apple Neural Engine for agent CLIs on a Mac. Nothing changes unless you set one. [Presets](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
+- **Presets:** `adaptive` is the default. `onnx` checks every request with a large model before it leaves: it finds more at the first mention, but it is slower, needs about 4 GB of memory and learns nothing; with pip, run `python -m privaite download-models` before its first start. `light` is rules and spaCy only, without a model. `minilm` and `ultrafast` move PrivAiTe's own model to the synchronous path: it checks every request before it leaves, `ultrafast` on the Apple Neural Engine for agent CLIs on a Mac. [Presets](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
 - **Your own types and hard blocks:** regex `custom_patterns`, an `allow_list` for strings that only look like PII, a per-type fate, and `block_entities` for what must never leave. [Your policy, your types](https://github.com/danielabelski/PrivAiTe/blob/main/docs/policy.md)
 - **What is scanned and what is not:** the exact request fields. [API reference](https://github.com/danielabelski/PrivAiTe/blob/main/docs/api.md#what-gets-anonymized)
 - **Everything else:** [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md), [configuration](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md), [redacting PII before an LLM call](https://github.com/danielabelski/PrivAiTe/blob/main/docs/redact-pii-before-llm.md), [changelog](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md). To develop: clone, `pip install -e ".[dev]"`, `python -m privaite download-models`, then `python -m pytest tests/`.
@@ -274,12 +266,12 @@ Pick this if several clients talk to the model, or if any of them is an agent.
 
 ## None of this is a guarantee
 
-Detection is statistical. PrivAiTe's default preset fully masks 72.7% of
+Detection is statistical. PrivAiTe's `onnx` preset fully masks 72.7% of
 direct identifiers on the 3 public corpora of privaite-bench that PrivAiTe's own
 model never trained on, with the [harness open so the number can be rerun](https://github.com/crp4222/privaite-bench).
 Per type it ranges from 88% to 92% on person names, government and network IDs
 down to 64% on contacts, 62% on bank and card numbers and 9% on record numbers;
-the opt-in `minilm` preset reaches 82.9% on the same corpora. Any tool that tells you nothing gets
+the `minilm` preset reaches 82.9% on the same corpora. Any tool that tells you nothing gets
 through is either not measuring or not telling you.
 
 Treat the result as pseudonymisation and transfer minimisation, not
@@ -448,11 +440,14 @@ Neither is perfect alone:
 
 | Preset | What runs | Direct identifiers\* | Precision | Latency | Secrets |
 |--------|-----------|----------|-----------------|---------|---------|
-| `onnx` (default) | Presidio + Privacy Filter | 72.7% | 66.5% | 196 ms | **yes** |
+| `adaptive` (default) | Rules, name dictionary and learned values; PrivAiTe MiniLM in the background | 29.1% at the first mention, about 48% once learned\*\* | **94.2%** | 6 ms\*\* | known formats at once, others once learned |
+| `onnx` | Presidio + Privacy Filter | 72.7% | 66.5% | 196 ms | **yes** |
 | `light` | Presidio + built-in rules | 44.8% | 64.1% | 60 ms | structured formats |
 | `max` | onnx + GLiNER | 82.0% | 49.7% | 447 ms | **yes** |
-| `minilm` (opt-in) | Presidio + PrivAiTe MiniLM on CPU | **82.9%** | 83.5% | 88 ms | yes, weaker in code (below) |
-| `ultrafast` (opt-in) | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 82.7% | **85.4%** | **17 ms** | yes, weaker in code (below) |
+| `minilm` | Presidio + PrivAiTe MiniLM on CPU, before every request | **82.9%** | 83.5% | 88 ms | yes, weaker in code (below) |
+| `ultrafast` | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 82.7% | **85.4%** | **17 ms** | yes, weaker in code (below) |
+
+\*\*Measured on another machine, so compare the latency only roughly; "once learned" is a calculated estimate for text sent again. `adaptive` learns names, secrets and street addresses only: dates of birth and other context-only types are not masked ([what it does](configuration.md#adaptive-preset-the-default)).
 
 \*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
 
@@ -462,15 +457,17 @@ Neither is perfect alone:
 
 > **Footgun:** do not pin `detectors.presidio.entities` to a short allowlist on the `light` path. It restricts detection to only those types and cuts recall sharply. Leave `entities` unset; the proxy logs a warning at startup if it detects a low-recall configuration.
 
-## PrivAiTe MiniLM (opt-in)
+## PrivAiTe MiniLM
 
-The `minilm` and `ultrafast` presets replace the Privacy Filter with
+By default (`adaptive`) this model runs on the asynchronous path: it studies requests in
+the background and teaches the synchronous path. The figures below are for the `minilm`
+and `ultrafast` presets, which run it on the synchronous path and replace the Privacy Filter with
 [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm),
 a multilingual MiniLM (117M parameters, 15 types) trained for this proxy on 17
 public datasets whose licenses allow commercial use. Presidio, the
-structured-secret rules and the entity allowlist stay as under `onnx`. Nothing
-changes unless you set one of them; how to is in the
-[configuration reference](configuration.md#privaite-minilm-model-opt-in).
+structured-secret rules and the entity allowlist stay as under `onnx`. How
+to choose is in the
+[configuration reference](configuration.md#privaite-minilm-model).
 
 Measured through PrivAiTe's engine on the 3 corpora of
 [privaite-bench](https://github.com/crp4222/privaite-bench) the model never
@@ -479,7 +476,7 @@ M1 Pro):
 
 | Preset | Direct identifiers fully masked | Precision | Median per document | Per 1,000 characters |
 |---|---|---|---|---|
-| `onnx` (default) | 72.7% | 66.5% | 196 ms | 128 ms |
+| `onnx` | 72.7% | 66.5% | 196 ms | 128 ms |
 | `minilm` | **82.9%** | 83.5% | 88 ms | 49 ms |
 | `ultrafast` | 82.7% | **85.4%** | **17 ms** | **11 ms** |
 
@@ -527,7 +524,7 @@ What changes in practice:
 
 ## What's NOT detected by default
 
-The default `onnx` preset does detect personal addresses (as `LOCATION`) and personal URLs (as `URL`) through the Privacy Filter model, and replaces them. What stays off by default are Presidio's broad recognizers for those types, because they cause heavy false positives:
+The default `adaptive` preset masks [street addresses](#street-addresses) but no city or country alone, URL, organization or date. The rest of this section is about `onnx`, which does detect personal addresses (as `LOCATION`) and personal URLs (as `URL`) through the Privacy Filter model, and replaces them. What stays off by default are Presidio's broad recognizers for those types, because they cause heavy false positives:
 
 - **Generic place names (the Presidio LOCATION recognizer):** "Paris" or "London" on their own aren't PII, and spaCy flags ordinary words ("Kubernetes", "Saturday") as locations. The `onnx` preset keeps this recognizer off and relies on the model's context-aware address detection instead. PrivAiTe's own cue-based location patterns ("elle habite à X", "lives in X", "domicilié à X") do fire under every preset: they require a residence cue, so they do not carry spaCy's false-positive rate. Any recognizer PrivAiTe registers, and any `custom_patterns` type, is exempt from a preset's entity allowlist; the allowlist only scopes Presidio's own recognizers. Use [`disabled_recognizers`](configuration.md#built-in-recognizers) to switch one off. Their cues are vocabulary, so each one only fires under the language it is written in: configure every language your traffic uses.
 - **The Presidio URL regex:** it matches code like `logging.getLogger` because `.ge` is a valid TLD. The `onnx` preset keeps it off, and the model still catches genuine personal URLs.
@@ -713,6 +710,35 @@ belong to a configured language (de, es, fr, it, nl, pt, ru). A plate found only
 by its words stays visible where the text repeats it without them. Switch the
 rule off with `disabled_recognizers: ["LicensePlateRecognizer"]`.
 
+## Street addresses
+
+A street with a house number points at a home, so it is reported as `LOCATION`; a
+city, a country or a street alone does not and stays readable. Fixed rules do this in
+the request path under every preset, without a model:
+
+- **A street word and a number:** `742 Evergreen Terrace, Springfield`,
+  `Av. Insurgentes Sur 1602`, `Calle de Alcalá 45, 28014 Madrid`,
+  `ул. Тверская, д. 7, кв. 12`, `Hauptstraße 12a`, `12 rue de la Paix`,
+  `Rua das Flores, 123`, `PO Box 4471`. A unit, city, state and postal code that
+  follow are part of the address.
+- **English words with another meaning** (Drive, Way, Place, Court, Square) need a
+  number of three digits or a city after them.
+- **No street word** (`Gorrión 1078`, `12 juniper hollow`): only after words such as
+  "my address is", "ship to", "mi dirección es" or "мой адрес".
+
+The words belong to a configured language (en, es, ru, de, fr, pt). On real street
+names from OpenStreetMap, put into template sentences and in cities the rule was not
+tuned on, it covered 94% of the addresses in the US, 91 to 98% in Spain, 94 to 98% in
+Russia and 69 to 76% in Mexico, where many streets are written without a street word;
+behind an address word, 95 to 100%. It reported nothing in 8 million characters of code
+and packages.
+
+With the `adaptive` preset the background model also teaches addresses the rule missed.
+Only the street with its number is stored, at most four words and without punctuation,
+so an address written with a comma before the number is not learned.
+
+Switch the rule off with `disabled_recognizers: ["StreetAddressRecognizer"]`.
+
 ## National identity numbers
 
 A rule reports the Russian tax number (INN) and insurance number (SNILS), the JMBG
@@ -792,7 +818,7 @@ providers:
       api_key: ${OPENAI_API_KEY}
 pii:
   enabled: true
-  preset: onnx    # or "light": faster, no model download, classic PII only
+  preset: adaptive    # or "onnx": a large model before every request, no learning
 ```
 
 With that file every detected type gets a reversible placeholder. The shipped
@@ -905,7 +931,7 @@ scanned surface and limits: [gateway.md](gateway.md).
 gateway:
   enabled: false    # default: off, the routes do not exist
   stage_timings: false  # optional per-request timing logs (see gateway.md)
-  scrub_system: false   # true: mask the agent's own prompt too (see gateway.md)
+  # scrub_system: true  # mask the agent's own prompt; on with preset: adaptive, off with the others
   anthropic:
     base_url: "https://api.anthropic.com/v1"
   openai_responses:                            # beta (Codex)
@@ -920,9 +946,10 @@ proxy), mount a config:
 
 ```bash
 docker run -d -p 8400:8400 \
+  -v privaite-state:/state \
   -e PRIVAITE_API_KEYS=change-me \
   -v $PWD/privaite.yaml:/app/config/privaite.yaml:ro \
-  ghcr.io/danielabelski/privaite:0.9.0
+  ghcr.io/danielabelski/privaite:0.10.0
 ```
 
 A minimal `privaite.yaml`:
@@ -936,7 +963,7 @@ providers:
       api_key: ${OPENAI_API_KEY}
 pii:
   enabled: true
-  preset: onnx
+  preset: adaptive
 ```
 
 Auth is on by default, so `PRIVAITE_API_KEYS` is required. From a clone you can
@@ -1063,14 +1090,15 @@ never the value.
 ```yaml
 pii:
   block_entities: []                     # default: block nothing, mask everything
-  # block_entities: ["US_SSN", "CREDIT_CARD"]  # opt-in: reject these outright
+  # preset: onnx                         # the default preset, adaptive, cannot block
+  # block_entities: ["US_SSN", "CREDIT_CARD"]  # reject these outright
 ```
 
 Types not listed are still masked as usual, so blocking is purely additive on top
 of the default behavior.
 
 The proxy refuses to start if a listed type cannot be emitted by any enabled
-detector (for example `US_PASSPORT` under the default `onnx` preset): a block
+detector (for example `US_PASSPORT` under the `onnx` preset): a block
 rule that can never fire would be silently unenforceable. Fix it by removing the
 type or enabling a detector that produces it (a `label_mapping` value, a Presidio
 entity, or a `custom_patterns` entity type).
@@ -1123,7 +1151,7 @@ Small changes to a log header no longer force identical windows farther down tha
 log to be evaluated again when several tool results appear in the same request.
 The model, window size, overlap, thresholds and scan coverage stay the same.
 
-This is separate from the opt-in cache below. Each outer engine or gateway scrub
+This is separate from the detection cache below. Each outer engine or gateway scrub
 call gets its own bounded cache (128 windows). Keys are salted hashes of the
 session identity and the exact input tensors, including their shapes and masks.
 Only per-token detection labels and confidence scores are kept. Text, input token
@@ -1173,7 +1201,7 @@ drops to well under a second from turn 2 on, with byte-identical output.
 ```yaml
 pii:
   detection_cache:
-    enabled: false      # default: off (see the threat model)
+    enabled: true       # default with preset: adaptive; off with the others (see the threat model)
     max_entries: 4096   # LRU bound
     ttl_seconds: 1800   # entries expire after 30 minutes (swept on the next write)
 ```
@@ -1197,7 +1225,7 @@ rule spans independently of signature revisions. A signature revision
 invalidates the merged verdict, not the detector results. Structured-secret
 span metadata is also reused by request-local credential propagation.
 
-Why it is off by default: with the cache enabled, PII-derived metadata (hashes,
+Why it is off with the other presets: with the cache enabled, PII-derived metadata (hashes,
 positions, types) survives in process memory up to `ttl_seconds` after a
 request ends, instead of nothing outliving the request. An expired entry is
 never served again; it is removed from memory on the first cache write after
@@ -1209,7 +1237,58 @@ including the multi-user dedup timing side channel, is spelled out in the
 [agent CLI gateway](gateway.md) or any client that resends conversation
 history; leave it off if the stricter memory posture matters more than latency.
 
+## Adaptive preset (the default)
+
+```yaml
+pii:
+  preset: adaptive
+```
+
+A server uses this preset when its config names none, and both shipped configs name
+it. It works on two paths:
+
+- **Synchronous, before the request leaves:** rules, the name dictionary, your
+  `custom_patterns` and every value learned so far. No model runs here.
+- **Asynchronous, after it:** the request goes into an encrypted queue. MiniLM reads
+  it in a separate process and stores new names, secrets and street addresses in the database, which
+  the synchronous path checks on the next request.
+
+The server starts that learner process itself and stops it when it stops. On its first start the learner
+creates what it needs in `PRIVAITE_STATE_DIR` (`/state` in the image, `~/.privaite`
+elsewhere), readable by the owner only:
+
+| File | Content |
+|---|---|
+| `signatures.key` | the random 32-byte key; without it the other files are useless |
+| `signatures.db` | keyed hashes of learned names, secrets and addresses, never the text |
+| `signatures.db.learning-queue.sqlite3` | encrypted requests that wait for the learner, deleted once learned |
+
+- **Keep the folder.** In Docker mount a named volume at `/state`. A lost key with
+  a kept database refuses to start; delete both to begin again.
+- **The key sits next to the data.** Anyone who copies the whole folder can read the
+  waiting requests. Set `adaptive.key_file` to a path on another mount to separate them.
+- **Not a synced or network folder:** SQLite needs working file locks.
+- **Several proxies** can use one state folder: the first starts the learner, the
+  others use it, and one of them takes over if it stops.
+- **What it sets:** the settings of the profile below, the built-in name dictionary,
+  patterns for a few more tokens and for Russian passports, and an allow list of
+  product names. A value you set yourself wins; your `custom_patterns` and
+  `allow_list` are added to these.
+- **The agent's own prompt is masked too:** in gateway mode it turns on
+  `gateway.scrub_system` unless you set it.
+- **What it refuses:** `block_entities`, `on_error: allow`, `strict` and other models.
+  Use `preset: onnx` for those.
+- **The Open WebUI filter and the LiteLLM guardrail** use the same scheme by default and
+  start the learner themselves.
+
+Before 0.10.0 a config without a `preset` meant `onnx`: name it to keep the old
+behavior.
+
 ## Adaptive Fast production profile
+
+The same scheme with a learner you run yourself, for example in its own container
+(`start_learner: false`, the default outside the preset).
+
 
 The production baseline uses one external MiniLM learner and a shared local
 signature store. The synchronous path is limited to structured secret rules,
@@ -1470,7 +1549,7 @@ first language's spaCy NER.
 
 On top of Presidio's own recognizers, PrivAiTe registers a few of its own:
 contextual names, contextual locations, structured secrets, dates, device
-identifiers (`IMEI`, `ICCID`), licence plates (`LICENSE_PLATE`) and national
+identifiers (`IMEI`, `ICCID`), licence plates (`LICENSE_PLATE`), street addresses (`LOCATION`) and national
 identity numbers (`GOV_ID`). Two things about them are worth knowing, because
 neither is obvious from the config:
 
@@ -1502,7 +1581,7 @@ pii:
 Accepted names: `ContextualNameRecognizer`, `FrenchDateRecognizer`,
 `ContextualLocationRecognizer`, `StructuredSecretRecognizer`,
 `DeviceIdentifierRecognizer`, `LicensePlateRecognizer`,
-`GovernmentIdRecognizer`. The list is empty by default, so secret and
+`GovernmentIdRecognizer`, `StreetAddressRecognizer`. The list is empty by default, so secret and
 contextual detection keep working unless you say otherwise. Disabling one also narrows what `block_entities` considers
 enforceable, so a rule that only that recognizer could satisfy is refused at
 boot rather than never firing. An unrecognized name is refused when the config
@@ -1523,10 +1602,10 @@ The built-in Hugging Face detector models are pinned to immutable commits, so a
 fresh install does not silently pick up different weights from a moving `main`
 branch:
 
-- [`openai/privacy-filter`](https://huggingface.co/openai/privacy-filter/commit/7ffa9a043d54d1be65afb281eddf0ffbe629385b): `7ffa9a043d54d1be65afb281eddf0ffbe629385b` (the default ONNX detector and the optional torch detector)
+- [`openai/privacy-filter`](https://huggingface.co/openai/privacy-filter/commit/7ffa9a043d54d1be65afb281eddf0ffbe629385b): `7ffa9a043d54d1be65afb281eddf0ffbe629385b` (the `onnx` preset and the optional torch detector)
 - [`dslim/bert-base-NER`](https://huggingface.co/dslim/bert-base-NER/commit/d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc): `d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc`
 - [`urchade/gliner_multi_pii-v1`](https://huggingface.co/urchade/gliner_multi_pii-v1/commit/1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d): `1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d`
-- [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm/commit/e7ea9dd38cd6d03198aeba57174a1d6d3a95618d): `e7ea9dd38cd6d03198aeba57174a1d6d3a95618d` (the opt-in `minilm` and `ultrafast` presets)
+- [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm/commit/e7ea9dd38cd6d03198aeba57174a1d6d3a95618d): `e7ea9dd38cd6d03198aeba57174a1d6d3a95618d` (the default `adaptive` preset, `minilm` and `ultrafast`)
 
 When changing a detector's `model_name`, also set `revision` to a commit SHA
 from that model's repository. A default SHA from a different repository fails to
@@ -1560,15 +1639,16 @@ detector. The Docker image bakes the default. To bake the other one,
 build with `--build-arg ONNX_VARIANT=q4f16` and set the same `onnx_variant` in
 the mounted config, otherwise the first start downloads the default.
 
-## PrivAiTe MiniLM model (opt-in)
+## PrivAiTe MiniLM model
 
-Two presets swap the Privacy Filter for PrivAiTe's own model,
+By default this model runs on the asynchronous path, in the background learner of
+[`preset: adaptive`](#adaptive-preset-the-default). Two other presets put it on the
+synchronous path, before every request, in place of the Privacy Filter:
 [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm):
 a multilingual MiniLM trained for this proxy, half the Privacy Filter's
 download (a quarter under `ultrafast`) and several times faster, on CPU and more
-so on the Apple Neural Engine. Nothing changes unless you set one of them: the default stays
-`onnx`. What they detect and how they score is in
-[detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
+so on the Apple Neural Engine. What they detect and how they score is in
+[detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
 
 ```yaml
 pii:
@@ -1717,7 +1797,7 @@ pii:
   detectors:
     dictionary:
       enabled: true
-      path: /app/dictionaries/names.tsv   # one "TYPE<tab>value" per line
+      path: /app/config/my-names.tsv   # one "TYPE<tab>value" per line
       require_capital: true         # default
       person_min_words: 2           # default
 ```
@@ -1735,7 +1815,8 @@ also hold `SURNAME` words, one or two initials and the particles `de`, `del`,
 `de la`, `de los` and `de las`; a `SURNAME` anywhere else is ignored. Set `person_min_words: 1` for a
 list of people that must always be masked. The file is read at startup, which
 fails on a missing, empty or invalid file without echoing its content.
-`dictionaries/names.tsv`, in the image at `/app/dictionaries/names.tsv`, is a ready-made file of 90,166 first names and
+The `adaptive` preset uses the ready-made `privaite/data/names.tsv` (in the image also
+at `/app/dictionaries/names.tsv`), a file of 90,166 first names and
 surnames (EU/EEA, UK, US with its Hispanic surnames, Russia, the Balkans, Serbian in both scripts and every case), rebuilt
 by `scripts/dictionaries/build_names.py`; `scripts/dictionaries` also builds a
 file offline from a Wikidata dump and OSM extracts.
@@ -1763,10 +1844,10 @@ is killed. `device: "coreml"` stays available as an explicit opt-in.
 
 The only request PrivAiTe makes on your behalf is the one to your provider.
 Two downloads happen once, on a first run outside Docker: the detection model
-from the Hugging Face Hub (about 900 MB; about 490 MB under `minilm` and 250 MB
-under `ultrafast`) and any missing spaCy language model. The Docker image
-carries the default model and spaCy models; it carries the MiniLM model only
-when built with `--build-arg MINILM=onnx` (or `onnx_int8`).
+from the Hugging Face Hub (about 120 MB under `adaptive`, 900 MB under `onnx`,
+490 MB under `minilm` and 250 MB under `ultrafast`) and any missing spaCy language model. The Docker image
+carries the models of `adaptive` and `onnx` and the spaCy models; `minilm` needs an
+image built with `--build-arg MINILM=onnx`, or `backend: onnx_int8`.
 
 Several dependencies contact a third party on their own, and since 0.7.2
 PrivAiTe turns each of them off (on an earlier version, export the variables
@@ -1820,6 +1901,9 @@ One block, reading top to bottom like the policy it is:
 
 ```yaml
 pii:
+  # The default preset, adaptive, masks but cannot block: block_entities needs this.
+  preset: onnx
+
   # What counts as sensitive here. Internal identifiers the built-in types
   # cannot know about, declared as regex. The named group says "the value is
   # here": the label stays readable, the value alone is replaced.
@@ -1873,7 +1957,7 @@ not a policy.
   `deanonymization.enabled` off gives the same proof on live traffic.
 - **Never silently unenforceable.** The proxy refuses to start if a
   `block_entities` type cannot be emitted by any enabled detector (for example
-  `US_PASSPORT` under the default `onnx` preset). A dead rule is treated as a
+  `US_PASSPORT` under the `onnx` preset). A dead rule is treated as a
   configuration bug, not a decoration.
 - **Never silently overridden.** `custom_patterns` types are exempt from the
   presets' Presidio entity allowlist, so a preset change cannot quietly switch
@@ -2014,11 +2098,13 @@ the proxy. `--json` carries them as `startup_ms` and `request_ms`, next to
 
 The `direct` column is the baseline: it is also what a text-only guardrail
 forwards for the two structured fields, since those never pass through its
-scrubber. `--preset light` skips the model download at the cost of recall, and
-this demo shows the cost: with the default settings `light` leaves `Marie Dupont`
-in the message text, so the command prints that line as `LEAK` and exits
-non-zero. `light` has no contextual model, and it only trusts spaCy's names for
-the first configured language, which is French by default.
+scrubber.
+
+With the default `adaptive` preset the command also starts the background learner
+on a temporary database and sends a name that no rule and no dictionary knows
+until it comes out masked. The line `A name no rule knows, masked after background
+learning: yes` is that check. It also means that the first mention went out as it
+was: that is how this preset works. `--preset onnx` checks the large model instead.
 
 This output is what to paste into an issue when something leaks, and it is
 reproducible by anyone without your setup or your data.
@@ -2127,7 +2213,7 @@ risks matter. Per-request mapping and policy enforcement are unchanged.
   cannot enforce its behavior or repair a missed detection.
 - **The agent itself, in [gateway mode](gateway.md).** The CLI keeps the real values in its own context and local transcripts; only the traffic to the provider is scrubbed. And the agent's own prompt (the Anthropic `system` field, the Responses `instructions` field) is relayed unscanned, so PII in your `CLAUDE.md` or injected project context reaches the provider.
 
-**If you enable the detection cache** (`pii.detection_cache`, off by default), one nuance is added to the promise above. The detection cache does not retain reversible mappings (the separate opt-in local restoration store has a different trust model). But the cache keeps PII-derived **metadata** in process memory for up to its TTL (default 30 minutes) after a request ends: salted BLAKE2b hashes of recently scanned text fragments, plus the positions, types, scores and detector sources of the PII spans found in them. An expired entry is never served again; it is removed from memory on the first cache write after its expiry, and the whole cache is cleared at shutdown, so only a process that goes completely idle keeps its last (expired, unusable) entries longer, until that next write or shutdown. No text, no PII values, no anonymized output, and nothing on disk. The honest delta: an attacker who can already read process memory (who today sees every in-flight request and its full mapping) additionally gains, for up to the TTL after traffic stops (longer only in the idle-process case above), (a) confirmation that a specific candidate text was recently processed, since the hash salt sits in the same memory, and (b) the positions and types of PII inside documents they obtained elsewhere. They gain no raw values and no ability to reverse placeholders. In multi-user deployments there is also a dedup timing side channel: the cache is shared across auth keys, and a cache hit is observably faster than a miss, so one user can in principle probe whether an exact text was recently sent by another. Leave the cache off if any of this matters for your deployment; enable it for [agent CLI sessions](gateway.md), where it removes the cost of re-scanning the entire resent conversation on every turn.
+**If you enable the detection cache** (`pii.detection_cache`, on in the default `adaptive` preset), one nuance is added to the promise above. The detection cache does not retain reversible mappings (the separate opt-in local restoration store has a different trust model). But the cache keeps PII-derived **metadata** in process memory for up to its TTL (default 30 minutes) after a request ends: salted BLAKE2b hashes of recently scanned text fragments, plus the positions, types, scores and detector sources of the PII spans found in them. An expired entry is never served again; it is removed from memory on the first cache write after its expiry, and the whole cache is cleared at shutdown, so only a process that goes completely idle keeps its last (expired, unusable) entries longer, until that next write or shutdown. No text, no PII values, no anonymized output, and nothing on disk. The honest delta: an attacker who can already read process memory (who today sees every in-flight request and its full mapping) additionally gains, for up to the TTL after traffic stops (longer only in the idle-process case above), (a) confirmation that a specific candidate text was recently processed, since the hash salt sits in the same memory, and (b) the positions and types of PII inside documents they obtained elsewhere. They gain no raw values and no ability to reverse placeholders. In multi-user deployments there is also a dedup timing side channel: the cache is shared across auth keys, and a cache hit is observably faster than a miss, so one user can in principle probe whether an exact text was recently sent by another. Leave the cache off if any of this matters for your deployment; enable it for [agent CLI sessions](gateway.md), where it removes the cost of re-scanning the entire resent conversation on every turn.
 
 Overlapping detection-cache misses for the same text in one event loop also
 share a detector run; the same cross-user timing caveat applies. Waiters receive
@@ -2173,6 +2259,12 @@ Default configurations retain request-only behavior. pytest inspection and
 count-tokens calls do not write mappings.
 
 ## Adaptive Fast production profile
+
+The default preset, `adaptive`, is this profile with a learner the server starts
+itself. Its key is created next to the database, so a copy of the whole state folder
+opens the waiting requests: put `adaptive.key_file` on another mount if that matters.
+The learner listens on a random 127.0.0.1 port without a password: another program
+on the same machine can ask it whether a value is known or submit text to learn.
 
 The production profile performs mandatory structured-secret and name rules,
 configured structured recognizers, dictionaries, custom patterns and exact
@@ -2250,8 +2342,8 @@ The [reproducible benchmark](https://github.com/crp4222/privaite-bench) runs the
 
 | | User message | Multimodal part | Tool-call arguments | Tool result |
 |---|---|---|---|---|
-| PrivAiTe `minilm` (opt-in) | **0.0%** | **0.0%** | **8.1%** | **0.0%** |
-| PrivAiTe `onnx` (default) | 5.4% | 5.4% | 13.5% | 5.4% |
+| PrivAiTe `minilm` | **0.0%** | **0.0%** | **8.1%** | **0.0%** |
+| PrivAiTe `onnx` | 5.4% | 5.4% | 13.5% | 5.4% |
 | LiteLLM Presidio guardrail | 16.2% | 16.2% | 100% | 16.2% |
 | Kiji Privacy Proxy 1.6.4 | 24.3% | 100% | 100% | 24.3% |
 
@@ -2424,7 +2516,8 @@ gateway:
     # base_url: "https://chatgpt.com/backend-api/codex"     # Codex subscription login
 ```
 
-**Enable the detection cache for agent sessions.** Agent CLIs resend the whole
+**The detection cache is on with the default preset; turn it on yourself with the
+others.** Agent CLIs resend the whole
 conversation every turn, so without the cache every turn re-scans the entire
 history and the scrub cost grows with the context: on a large measured session
 the per-request scrub peaked at 42 s with Claude Code and 72 s with Codex,
@@ -2436,6 +2529,7 @@ details in the
 
 ```yaml
 pii:
+  preset: onnx
   detection_cache:
     enabled: true
 ```
@@ -2612,10 +2706,11 @@ fails if this page and the code drift apart, in either direction.
 - Responses typed item fields scanned: `computer_call.action`, `computer_call.actions`, `local_shell_call.action`, `shell_call.action`, `web_search_call.action`, `apply_patch_call.operation`, `file_search_call.queries`, `file_search_call.results`, `code_interpreter_call.code`, `code_interpreter_call.outputs`, `program.code`, `program_output.result`
 - Responses content and output parts relayed byte-for-byte: `input_image`, `input_file`, `input_audio`, `image`, `output_image`, `computer_screenshot`
 
-The unscanned `system` and `instructions` fields matter in practice: they are
+**The default preset, `adaptive`, turns `gateway.scrub_system` on; with the other
+presets it is off until you set it.** The `system` and `instructions` fields matter in practice: they are
 the agent's own prompt, and Claude Code injects your `CLAUDE.md` and project
-context there, so PII inside those reaches the provider. Keep secrets and
-personal data out of them, or set `gateway.scrub_system: true`. By default they
+context there, so with the option off PII inside those reaches the provider. Keep secrets and
+personal data out of them if you turn `gateway.scrub_system` off. Even then they
 are still read for policy: both go through the
 same `block_entities` gate, so a blocked type sitting in the agent's prompt
 rejects the request instead of being relayed.
@@ -2645,7 +2740,7 @@ The [agent-workflow benchmark](https://github.com/crp4222/privaite-bench/blob/ma
 drives real Claude Code and Codex sessions over a repository with 24 planted
 PII values and secrets and records every byte the provider actually receives.
 Directly, Claude Code sent 24/24 planted values to the provider and Codex
-20/24. Through the gateway with the default `onnx` preset, 0/24 reached the
+20/24. Through the gateway with the `onnx` preset, 0/24 reached the
 provider on that fixture; on a larger, more realistic session, 2 of 24 still
 got through. Both are secrets in `key=value` log lines, and the mechanism is
 now measured rather than guessed. It is a detection miss, not a routing bug:
@@ -2677,9 +2772,9 @@ that password was typed and placeholdered as an email (and therefore
 reversible) rather than redacted as a secret. The results page also carries the
 latency and cache measurements behind the recommendation above.
 
-The same larger session through the opt-in `ultrafast` preset (PrivAiTe's
+The same larger session through the `ultrafast` preset (PrivAiTe's
 MiniLM model on the Apple Neural Engine, Presidio without spaCy; see
-[detection](detection.md#privaite-minilm-opt-in)) leaked 0 of 24 in one run per
+[detection](detection.md#privaite-minilm)) leaked 0 of 24 in one run per
 cache setting, Claude Code read all 11 files (10 with the cache on) and its
 audit named the same tickets, variables and customers. The median scrub per request, on bodies of
 110 to 230 KB, was 3.4 s against 23.8 s for `onnx` in the same harness, and
@@ -2872,8 +2967,8 @@ strings go.
 
 | Agent | Fixture | Preset | Leaked |
 |---|---|---|---|
-| Claude Code | small | onnx (default) | **0 / 24** |
-| Codex | small | onnx (default) | **0 / 24** |
+| Claude Code | small | onnx | **0 / 24** |
+| Codex | small | onnx | **0 / 24** |
 | Claude Code | realistic | onnx, cache off | **2 / 24** |
 | Claude Code | realistic | onnx, cache on | **2 / 24** |
 | Codex | realistic | onnx, cache off | **2 / 24** |
@@ -2941,7 +3036,7 @@ not what an operator who redacts secrets expects.
 Agent CLIs resend the whole conversation every turn, so a scrubbing proxy
 rescans a growing context on each one. On the realistic session the per-request
 scrub reached a maximum of 42 s (Claude Code) and 72 s (Codex) late in the
-session with the detection cache off. With the opt-in cache, the median scrub
+session with the detection cache off. With the detection cache, the median scrub
 sits between 1 and 3 s, and the leak counts are identical.
 
 Enable the cache for agent sessions. The cache stores salted hashes and span

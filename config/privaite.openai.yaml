@@ -20,27 +20,26 @@ providers:
 
 pii:
   enabled: true
-  # Full ONNX suite (default): 72.7% of direct identifiers fully masked on
-  # privaite-bench, at a median 196 ms of in-process detection per benchmark
-  # document (README benchmark; that is detection time on one document, not
-  # end-to-end request latency, and it is hardware-dependent). Detects everything
-  # including secrets and passwords; downloads the ONNX model on first run. Use
-  # "light" for the fast Presidio-only path (44.8%, 60 ms per document on the same
-  # corpora). Do NOT pin detectors.presidio.entities below on the light path: it
-  # restricts detection to only those types.
-  preset: "onnx"
+  # The default: two paths and a learning database.
+  # Synchronous, before the request leaves: rules, a name dictionary and everything
+  # learned so far. No model, a few milliseconds.
+  # Asynchronous, after it: the MiniLM model studies the text in its own process and
+  # stores new names, secrets and addresses in the database for the next request.
+  # The first start creates the key, the database and the queue in PRIVAITE_STATE_DIR
+  # (/state in the image, ~/.privaite elsewhere): keep that folder. An unknown value
+  # can pass until it is learned.
+  # "onnx" checks every request with a large model first: slower, more memory, finds
+  # more at the first mention, learns nothing. All presets: docs/detection.md#presets
+  preset: "adaptive"
 
   detectors:
     presidio:
       enabled: true
-      languages: ["fr", "en"]
-      score_threshold: 0.4
-      # entities: leave unset. The onnx preset automatically scopes Presidio to
-      # the types it is precise at (the ONNX model covers the rest). Only pin an
-      # allowlist for advanced tuning, and never on preset: "light".
+      # Which languages' words and phone formats the rules know; this is the default.
+      languages: ["en", "ru", "fr", "de", "es", "pt"]
 
-    # ONNX privacy-filter detector. This is what preset: "onnx" turns on (the
-    # default). The preset enables it automatically; uncomment to tune it.
+    # ONNX privacy-filter detector. preset: "onnx" enables it
+    # automatically; uncomment to tune it.
     # onnx:
     #   enabled: true
     #   model_name: "openai/privacy-filter"

@@ -4,6 +4,43 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2026-12-28
+
+### Added
+- `preset: adaptive`, the new default of both shipped configs, the image and
+  `privaite verify`: rules, the name dictionary and learned values answer at once,
+  and a MiniLM learner in its own process learns new names, secrets and street addresses. The first
+  start creates the key, the database and the queue in `PRIVAITE_STATE_DIR`
+  (`/state` in the image, `~/.privaite` elsewhere). An unknown value can reach the
+  provider until it is learned; `preset: onnx` is the previous default.
+- Street addresses with a house number are masked as `LOCATION` by rule under every
+  preset, in English, Spanish, Russian, German, French and Portuguese
+  (`StreetAddressRecognizer`). Cities and countries alone stay readable.
+- `pii.adaptive.start_learner`: the server starts, restarts and stops the learner.
+- `privaite verify` proves the learning with a name no rule knows.
+- The image carries the int8 MiniLM model and its license; the pip package carries
+  `names.tsv`.
+
+### Changed
+- A server config without a `preset` now means `adaptive`, not `onnx`. A config that
+  needs `block_entities`, another model or several workers must name `preset: onnx`;
+  the server refuses to start and says so. The Open WebUI filter and the LiteLLM
+  guardrail have the same new default and start the learner themselves; a filter
+  saved earlier keeps the preset in its valves.
+- With `preset: adaptive` the gateway masks the agent's own prompt
+  (`gateway.scrub_system`) unless you turn it off.
+- The shipped configs scan for six
+  languages instead of French and English.
+- The background learner stores a `LOCATION` only as a street with its house number; a
+  city or a street alone is no longer learned.
+- `dictionaries/names.tsv` moved to `privaite/data/names.tsv`; its path in the image
+  is unchanged.
+
+### Fixed
+- The background learner learned almost no new names: the model reports a given name
+  and a surname as two spans, and a single word is never stored. They are joined
+  before learning.
+
 ## [0.9.0] - 2026-12-28
 
 The first release with the fork's own version number. The original project,

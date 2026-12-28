@@ -13,6 +13,7 @@ BUILTIN_RECOGNIZER_NAMES = frozenset(
         "ContextualNameRecognizer",
         "FrenchDateRecognizer",
         "ContextualLocationRecognizer",
+        "StreetAddressRecognizer",
         "StructuredSecretRecognizer",
         "DeviceIdentifierRecognizer",
         "LicensePlateRecognizer",

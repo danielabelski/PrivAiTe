@@ -104,6 +104,7 @@ class FastRulesDetector(PIIDetector):
                     "ContextualNameRecognizer",
                     "DeviceIdentifierRecognizer",
                     "LicensePlateRecognizer",
+                    "StreetAddressRecognizer",
                 }:
                     continue
                 self._recognizers.append(recognizer)
@@ -144,6 +145,7 @@ class FastRulesDetector(PIIDetector):
                 "DeviceIdentifierRecognizer",
                 "LicensePlateRecognizer",
                 "GovernmentIdRecognizer",
+                "StreetAddressRecognizer",
                 "CustomPatternRecognizer",
             }
             if not own and configured and not configured.intersection(types):

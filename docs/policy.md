@@ -32,6 +32,9 @@ One block, reading top to bottom like the policy it is:
 
 ```yaml
 pii:
+  # The default preset, adaptive, masks but cannot block: block_entities needs this.
+  preset: onnx
+
   # What counts as sensitive here. Internal identifiers the built-in types
   # cannot know about, declared as regex. The named group says "the value is
   # here": the label stays readable, the value alone is replaced.
@@ -85,7 +88,7 @@ not a policy.
   `deanonymization.enabled` off gives the same proof on live traffic.
 - **Never silently unenforceable.** The proxy refuses to start if a
   `block_entities` type cannot be emitted by any enabled detector (for example
-  `US_PASSPORT` under the default `onnx` preset). A dead rule is treated as a
+  `US_PASSPORT` under the `onnx` preset). A dead rule is treated as a
   configuration bug, not a decoration.
 - **Never silently overridden.** `custom_patterns` types are exempt from the
   presets' Presidio entity allowlist, so a preset change cannot quietly switch

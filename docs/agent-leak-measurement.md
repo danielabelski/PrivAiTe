@@ -127,8 +127,8 @@ strings go.
 
 | Agent | Fixture | Preset | Leaked |
 |---|---|---|---|
-| Claude Code | small | onnx (default) | **0 / 24** |
-| Codex | small | onnx (default) | **0 / 24** |
+| Claude Code | small | onnx | **0 / 24** |
+| Codex | small | onnx | **0 / 24** |
 | Claude Code | realistic | onnx, cache off | **2 / 24** |
 | Claude Code | realistic | onnx, cache on | **2 / 24** |
 | Codex | realistic | onnx, cache off | **2 / 24** |
@@ -196,7 +196,7 @@ not what an operator who redacts secrets expects.
 Agent CLIs resend the whole conversation every turn, so a scrubbing proxy
 rescans a growing context on each one. On the realistic session the per-request
 scrub reached a maximum of 42 s (Claude Code) and 72 s (Codex) late in the
-session with the detection cache off. With the opt-in cache, the median scrub
+session with the detection cache off. With the detection cache, the median scrub
 sits between 1 and 3 s, and the leak counts are identical.
 
 Enable the cache for agent sessions. The cache stores salted hashes and span

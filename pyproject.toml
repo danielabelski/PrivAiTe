@@ -1,6 +1,6 @@
 [project]
 name = "privaite"
-version = "0.9.0"
+version = "0.10.0"
 description = "Drop-in self-hosted LLM proxy that reversibly redacts PII before LLM calls, including tool-call arguments and multimodal content"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -103,6 +103,9 @@ Changelog = "https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 include = ["privaite*"]
+
+[tool.setuptools.package-data]
+privaite = ["data/names.tsv"]
 
 [build-system]
 requires = ["setuptools>=78.1.1"]

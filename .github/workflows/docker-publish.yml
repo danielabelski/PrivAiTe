@@ -58,8 +58,24 @@ jobs:
       - name: Smoke test the image
         run: docker run --rm -i --entrypoint python privaite:smoke - < scripts/smoke_image.py
 
-      - name: Run the README check with the default preset
+      - name: Run the README check: default preset, background learning included
         run: docker run --rm --network none privaite:smoke python -m privaite verify
+
+      - name: Run the same check with the onnx preset
+        run: docker run --rm --network none privaite:smoke python -m privaite verify --preset onnx
+
+      # What a first `docker run` does: an empty volume, no network, nothing prepared.
+      - name: First start creates the key and the database, a restart keeps them
+        run: |
+          start() { docker run -d --name first --network none -e PRIVAITE_API_KEYS=k -e OPENAI_API_KEY=k -v first-state:/state privaite:smoke; }
+          ready() { for _ in $(seq 60); do docker exec first curl -fs http://localhost:8400/ready && return; sleep 2; done; docker logs first; exit 1; }
+          start && ready
+          docker exec first sh -c 'test -s /state/signatures.db && test "$(stat -c %a:%s /state/signatures.key)" = 600:32'
+          before=$(docker exec first sha256sum /state/signatures.key)
+          docker rm -f first
+          start && ready
+          test "$before" = "$(docker exec first sha256sum /state/signatures.key)"
+          docker rm -f first
 
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

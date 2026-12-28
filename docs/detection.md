@@ -1,7 +1,7 @@
 ---
 description: >-
   How PrivAiTe detects PII: Microsoft Presidio (regex + spaCy NER), the
-  openai/privacy-filter ONNX model and the opt-in PrivAiTe MiniLM model, what
+  openai/privacy-filter ONNX model and the PrivAiTe MiniLM model, what
   each engine catches, presets and known limitations.
 ---
 
@@ -143,11 +143,14 @@ Neither is perfect alone:
 
 | Preset | What runs | Direct identifiers\* | Precision | Latency | Secrets |
 |--------|-----------|----------|-----------------|---------|---------|
-| `onnx` (default) | Presidio + Privacy Filter | 72.7% | 66.5% | 196 ms | **yes** |
+| `adaptive` (default) | Rules, name dictionary and learned values; PrivAiTe MiniLM in the background | 29.1% at the first mention, about 48% once learned\*\* | **94.2%** | 6 ms\*\* | known formats at once, others once learned |
+| `onnx` | Presidio + Privacy Filter | 72.7% | 66.5% | 196 ms | **yes** |
 | `light` | Presidio + built-in rules | 44.8% | 64.1% | 60 ms | structured formats |
 | `max` | onnx + GLiNER | 82.0% | 49.7% | 447 ms | **yes** |
-| `minilm` (opt-in) | Presidio + PrivAiTe MiniLM on CPU | **82.9%** | 83.5% | 88 ms | yes, weaker in code (below) |
-| `ultrafast` (opt-in) | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 82.7% | **85.4%** | **17 ms** | yes, weaker in code (below) |
+| `minilm` | Presidio + PrivAiTe MiniLM on CPU, before every request | **82.9%** | 83.5% | 88 ms | yes, weaker in code (below) |
+| `ultrafast` | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 82.7% | **85.4%** | **17 ms** | yes, weaker in code (below) |
+
+\*\*Measured on another machine, so compare the latency only roughly; "once learned" is a calculated estimate for text sent again. `adaptive` learns names, secrets and street addresses only: dates of birth and other context-only types are not masked ([what it does](configuration.md#adaptive-preset-the-default)).
 
 \*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
 
@@ -157,15 +160,17 @@ Neither is perfect alone:
 
 > **Footgun:** do not pin `detectors.presidio.entities` to a short allowlist on the `light` path. It restricts detection to only those types and cuts recall sharply. Leave `entities` unset; the proxy logs a warning at startup if it detects a low-recall configuration.
 
-## PrivAiTe MiniLM (opt-in)
+## PrivAiTe MiniLM
 
-The `minilm` and `ultrafast` presets replace the Privacy Filter with
+By default (`adaptive`) this model runs on the asynchronous path: it studies requests in
+the background and teaches the synchronous path. The figures below are for the `minilm`
+and `ultrafast` presets, which run it on the synchronous path and replace the Privacy Filter with
 [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm),
 a multilingual MiniLM (117M parameters, 15 types) trained for this proxy on 17
 public datasets whose licenses allow commercial use. Presidio, the
-structured-secret rules and the entity allowlist stay as under `onnx`. Nothing
-changes unless you set one of them; how to is in the
-[configuration reference](configuration.md#privaite-minilm-model-opt-in).
+structured-secret rules and the entity allowlist stay as under `onnx`. How
+to choose is in the
+[configuration reference](configuration.md#privaite-minilm-model).
 
 Measured through PrivAiTe's engine on the 3 corpora of
 [privaite-bench](https://github.com/crp4222/privaite-bench) the model never
@@ -174,7 +179,7 @@ M1 Pro):
 
 | Preset | Direct identifiers fully masked | Precision | Median per document | Per 1,000 characters |
 |---|---|---|---|---|
-| `onnx` (default) | 72.7% | 66.5% | 196 ms | 128 ms |
+| `onnx` | 72.7% | 66.5% | 196 ms | 128 ms |
 | `minilm` | **82.9%** | 83.5% | 88 ms | 49 ms |
 | `ultrafast` | 82.7% | **85.4%** | **17 ms** | **11 ms** |
 
@@ -222,7 +227,7 @@ What changes in practice:
 
 ## What's NOT detected by default
 
-The default `onnx` preset does detect personal addresses (as `LOCATION`) and personal URLs (as `URL`) through the Privacy Filter model, and replaces them. What stays off by default are Presidio's broad recognizers for those types, because they cause heavy false positives:
+The default `adaptive` preset masks [street addresses](#street-addresses) but no city or country alone, URL, organization or date. The rest of this section is about `onnx`, which does detect personal addresses (as `LOCATION`) and personal URLs (as `URL`) through the Privacy Filter model, and replaces them. What stays off by default are Presidio's broad recognizers for those types, because they cause heavy false positives:
 
 - **Generic place names (the Presidio LOCATION recognizer):** "Paris" or "London" on their own aren't PII, and spaCy flags ordinary words ("Kubernetes", "Saturday") as locations. The `onnx` preset keeps this recognizer off and relies on the model's context-aware address detection instead. PrivAiTe's own cue-based location patterns ("elle habite à X", "lives in X", "domicilié à X") do fire under every preset: they require a residence cue, so they do not carry spaCy's false-positive rate. Any recognizer PrivAiTe registers, and any `custom_patterns` type, is exempt from a preset's entity allowlist; the allowlist only scopes Presidio's own recognizers. Use [`disabled_recognizers`](configuration.md#built-in-recognizers) to switch one off. Their cues are vocabulary, so each one only fires under the language it is written in: configure every language your traffic uses.
 - **The Presidio URL regex:** it matches code like `logging.getLogger` because `.ge` is a valid TLD. The `onnx` preset keeps it off, and the model still catches genuine personal URLs.
@@ -407,6 +412,35 @@ The words are English ("license plate", "plate number", `license_plate`) or
 belong to a configured language (de, es, fr, it, nl, pt, ru). A plate found only
 by its words stays visible where the text repeats it without them. Switch the
 rule off with `disabled_recognizers: ["LicensePlateRecognizer"]`.
+
+## Street addresses
+
+A street with a house number points at a home, so it is reported as `LOCATION`; a
+city, a country or a street alone does not and stays readable. Fixed rules do this in
+the request path under every preset, without a model:
+
+- **A street word and a number:** `742 Evergreen Terrace, Springfield`,
+  `Av. Insurgentes Sur 1602`, `Calle de Alcalá 45, 28014 Madrid`,
+  `ул. Тверская, д. 7, кв. 12`, `Hauptstraße 12a`, `12 rue de la Paix`,
+  `Rua das Flores, 123`, `PO Box 4471`. A unit, city, state and postal code that
+  follow are part of the address.
+- **English words with another meaning** (Drive, Way, Place, Court, Square) need a
+  number of three digits or a city after them.
+- **No street word** (`Gorrión 1078`, `12 juniper hollow`): only after words such as
+  "my address is", "ship to", "mi dirección es" or "мой адрес".
+
+The words belong to a configured language (en, es, ru, de, fr, pt). On real street
+names from OpenStreetMap, put into template sentences and in cities the rule was not
+tuned on, it covered 94% of the addresses in the US, 91 to 98% in Spain, 94 to 98% in
+Russia and 69 to 76% in Mexico, where many streets are written without a street word;
+behind an address word, 95 to 100%. It reported nothing in 8 million characters of code
+and packages.
+
+With the `adaptive` preset the background model also teaches addresses the rule missed.
+Only the street with its number is stored, at most four words and without punctuation,
+so an address written with a comma before the number is not learned.
+
+Switch the rule off with `disabled_recognizers: ["StreetAddressRecognizer"]`.
 
 ## National identity numbers
 

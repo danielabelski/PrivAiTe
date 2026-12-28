@@ -19,7 +19,7 @@ ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 
 That is real engine output with the shipped config, not a mock-up. In the reply, `<EMAIL_ADDRESS_PVT_1>` becomes the real address again, streaming included. `[SECRET]` does not come back: the shipped configs redact secrets and mask card numbers for good, a [per-type setting](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Detection runs locally and is best-effort, not a guarantee: the [threat model](https://github.com/danielabelski/PrivAiTe#threat-model) says what it does not cover.
 
-Since 0.8.0, PrivAiTe also ships its own detection model, [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm), behind two opt-in presets: `ultrafast` runs it on the Apple Neural Engine at a median 17 ms per document, and `minilm` runs it on CPU anywhere. On the public corpora the model never trained on, both mask more direct identifiers than the default ([benchmark](https://github.com/danielabelski/PrivAiTe#benchmark): 82.9% and 82.7% against 72.7%). The default does not change unless you pick one.
+By default PrivAiTe works on two paths. The **synchronous** one masks each request with rules, a name dictionary and everything learned so far, in milliseconds. The **asynchronous** one runs PrivAiTe's own model, [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm), in the background and teaches the first path new names, secrets and addresses through a local database. [How it works and what it costs](https://github.com/danielabelski/PrivAiTe#about-this-fork).
 
 ## About this fork
 
@@ -31,39 +31,34 @@ Since 0.8.0, PrivAiTe also ships its own detection model, [`crp4222/privaite-pii
 | **More secret formats**: DigitalOcean, SendGrid, Slack app, Yandex Cloud, Tavily, Groq and NVIDIA keys, temporary AWS key ids, `passphrase` fields | on by default |
 | **Device numbers and licence plates**: IMEI, ICCID and national plate formats | on by default |
 | **No model list**: every model name goes to your provider or router unchanged, and `GET /v1/models` returns its list | on in the OpenAI config below; elsewhere [`model_name: "*"`](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#any-model-of-an-upstream-router) |
-| **Russian names in every case form** | on when `ru` is in `pii.detectors.presidio.languages` |
-| **Name dictionary**: 90,166 first names and surnames from Europe, the US, Russia and the Balkans; only full names are masked, not single words | [`pii.detectors.dictionary`](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#dictionary-detector) |
+| **[Street addresses](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#street-addresses)**: a street with a house number, in English, Spanish, Russian, German, French and Portuguese | on by default |
+| **Russian names in every case form** | on by default |
+| **Name dictionary**: 90,166 first names and surnames from Europe, the US, Russia and the Balkans; only full names are masked, not single words | on by default |
 | **Name propagation**: a name found once is masked everywhere in the request | `pii.propagate_names` |
-| **Adaptive Fast**: rules answer at once, a model learns new values in the background | [production profile](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-fast-production-profile) |
+| **Two paths**: rules answer at once, and MiniLM learns new names, secrets and addresses in the background into a local database | [on by default](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-preset-the-default) |
 
 Placeholders also look different: `<PERSON_PVT_1>` here, `<PERSON_1>` in the original. The full list is in the [changelog](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md).
 
-The dictionary is inside the image. To turn it on together with name propagation, add this to your config:
-```yaml
-pii:
-  propagate_names: true
-  detectors:
-    dictionary:
-      enabled: true
-      path: /app/dictionaries/names.tsv
-```
+**How it works by default: two paths and a learning database.**
+
+| | When | What it does |
+|---|---|---|
+| **Synchronous path** | before every request leaves | Rules, a dictionary of 90,166 names and everything learned so far mask the request. No model runs here, so the median is a few milliseconds |
+| **Asynchronous path** | after the request, in a separate process | PrivAiTe's MiniLM model studies the same text and finds new names, secrets and street addresses |
+| **Learning database** | connects the two | Keeps what MiniLM found as keyed hashes, never as text. The next request with that value is masked |
+
+All of it is on without any setting: the first start creates the key, the database and the encrypted queue by itself. In gateway mode the agent's own prompt takes the same two paths.
+
+**What that costs.** A name, secret or address that no rule and no dictionary knows can reach the provider until it is learned, and nothing else is learned: birth dates, and cities or countries without a street and a number, are not masked. If finding more at the first mention matters more to you than speed, set `preset: onnx` ([compare them](https://github.com/danielabelski/PrivAiTe#benchmark)).
 
 **Do not mix the two projects.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` on Docker Hub and the Open WebUI hub listing are the original, without these changes. The fork is not on PyPI or Docker Hub. Its versions are its own from 0.9.0 on, so the same number in both projects does not mean the same code. Report problems with the fork in [its issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Image tags:** `0.9.0` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only.
-
-**Production baseline:** Adaptive Fast uses synchronous secret/name rules,
-configured structured recognizers, custom patterns and known signatures, with
-one external MiniLM learner and a shared encrypted disk queue. The accepted
-8-agent × 350,000-token synthetic canary measured maximum upstream delays of
-12.97 s cold and 3.97 s on exact replay. See the [production configuration](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-fast-production-profile).
-Unknown values may pass before learning; the measured fixture coverage does
-not guarantee detection of every credential or PII value.
+**Image tags:** `0.10.0` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only.
 
 ## See it work in one command, no API key
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.9.0 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.10.0 python -m privaite verify
 ```
 
 ```text
@@ -75,26 +70,25 @@ docker run --rm ghcr.io/danielabelski/privaite:0.9.0 python -m privaite verify
 RESULT: PASSED, every planted value was replaced before the request left.
 ```
 
-It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request straight to it and then through PrivAiTe, and prints what each request body contained: every planted value shows `LEAK` when sent directly and `clean` through the proxy. About 20 seconds on a laptop CPU once the image is pulled (it carries the detection model and takes about 4 GB on disk). It needs about 3 GB of free memory: give Docker at least 4 GB, or the check is killed or hangs. With pip, `privaite verify` does the same after the install below; its first run downloads the model (about 900 MB). It exits non-zero if a value leaks: [docs/verify.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/verify.md).
+It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request straight to it and then through PrivAiTe, and prints what each request body contained: every planted value shows `LEAK` when sent directly and `clean` through the proxy. About 30 seconds on a laptop CPU once the image is pulled (it carries the detection models and takes about 4 GB on disk). It checks the learning too: a name that no rule and no dictionary knows must be masked once the model has learned it. With pip, `privaite verify` does the same after the install below; its first run downloads the model (about 120 MB). It exits non-zero if a value leaks: [docs/verify.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/verify.md).
 
 ## Quick start
 
 **Docker:** the detection model is baked in, so it runs offline. `PRIVAITE_API_KEYS` is the key your client sends to PrivAiTe (pick any value); `OPENAI_API_KEY` is your real provider key, which stays in the container.
 ```bash
-docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.9.0
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.10.0
 ```
 
-The container is ready when `http://localhost:8400/ready` answers 200.
+The container is ready when `http://localhost:8400/ready` answers 200. The `privaite-state` volume holds the key and everything learned, so both survive an upgrade of the container. It needs about 1.5 GB of memory.
 
 **pip** (Python 3.11 to 3.13): the same proxy with the same shipped config, which forwards any model name to OpenAI.
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz"
-python -m privaite download-models
-curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.9.0/config/privaite.openai.yaml
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.0.tar.gz"
+curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.10.0/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
-The first start downloads the detection model (about 900 MB). In Windows PowerShell use `curl.exe`, and set the keys before the last command: `$env:OPENAI_API_KEY="sk-..."; $env:PRIVAITE_API_KEYS="change-me"`.
+The first start downloads the detection model (about 120 MB) and creates the key and the database in `~/.privaite`. In Windows PowerShell use `curl.exe`, and set the keys before the last command: `$env:OPENAI_API_KEY="sk-..."; $env:PRIVAITE_API_KEYS="change-me"`.
 
 **Connect:** point any OpenAI-compatible client at `http://localhost:8400/v1` with the key `change-me` (from Open WebUI running in Docker: `http://host.docker.internal:8400/v1`). For Ollama, Azure or any other provider, [write your own config](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md) and [mount it in Docker](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#docker-with-a-custom-config). Client snippets are in [`examples/`](https://github.com/danielabelski/PrivAiTe/tree/main/examples/).
 
@@ -108,43 +102,41 @@ gateway:
   enabled: true
   anthropic:
     base_url: "https://api.anthropic.com/v1"
-pii:
-  detection_cache:
-    enabled: true
 ```
 
 Start it on localhost only, then run `ANTHROPIC_BASE_URL=http://localhost:8400 claude` (PowerShell: `$env:ANTHROPIC_BASE_URL="http://localhost:8400"; claude`):
 ```bash
-docker run -d -p 127.0.0.1:8400:8400 -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.9.0
+docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.10.0
 ```
 
-The detection cache is there because agent CLIs resend the whole conversation every turn (the [threat model](https://github.com/danielabelski/PrivAiTe/blob/main/docs/threat-model.md) spells out its memory tradeoff). Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). In wire-level captures of real sessions on a repository with 24 planted values, Claude Code sent 24 of 24 to its provider and Codex 20 of 24 when run directly. Through the gateway, none reached it on the small fixture and 2 of 24 did on a larger session: [the measurement](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
+Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). In wire-level captures of real sessions on a repository with 24 planted values, Claude Code sent 24 of 24 to its provider and Codex 20 of 24 when run directly. Through the gateway with the `onnx` preset, none reached it on the small fixture and 2 of 24 did on a larger session; the default `adaptive` preset was not measured there: [the measurement](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
 
 - **Measured, not promised.** Those numbers do not establish zero leaks on arbitrary agent traffic.
 - **It protects the egress, not the agent.** The CLI keeps the real values in its own context and local transcripts.
-- **The agent's own prompt is not scanned.** The `system` and `instructions` fields pass through as-is, and Claude Code puts your `CLAUDE.md` there.
+- **The agent's own prompt is scanned too.** Claude Code puts your `CLAUDE.md` into the `system` field, Codex uses `instructions`; both are masked like a message. Tool definitions are not. `gateway.scrub_system: false` turns it off, and so do the other presets unless you set it to `true`.
 - **The gateway routes are open.** They accept a request that carries no `PRIVAITE_API_KEYS` value, and the server binds `0.0.0.0` by default with no rate limit: bind it to localhost or keep the port off untrusted networks.
 
 ## What it does
 
 - **It reads inside the JSON.** Tool-call arguments are parsed and scrubbed value by value; tool results and multimodal text parts are scanned like any message.
 - **It restores the reply, streaming included**, in content, tool calls and reasoning.
-- **It fails closed and stays local.** If detection errors, the request is blocked, not forwarded. Detection (Presidio plus OpenAI's open privacy-filter model) runs on your machine, with no telemetry: the [outbound connections](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#outbound-connections) page lists what the dependencies tried to send and how each is turned off.
+- **It fails closed and stays local.** If detection errors, the request is blocked, not forwarded. Detection runs on your machine, with no telemetry: the [outbound connections](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#outbound-connections) page lists what the dependencies tried to send and how each is turned off.
 
 ## Benchmark
 
 | Solution | Direct identifiers fully masked | Precision | Latency (median) | Left in tool-call arguments |
 |---|---|---|---|---|
-| `minilm` (opt-in) | **82.9%** | 83.5% | 88 ms | **8.1%** |
-| `ultrafast` (opt-in, Neural Engine) | 82.7% | **85.4%** | **17 ms** | 10.8% |
-| `onnx` (default) | 72.7% | 66.5% | 196 ms | 13.5% |
+| `adaptive` (default) | 29.1% at the first mention, about 48% once learned\*\* | **94.2%** | 6 ms\*\* | not measured |
+| `minilm` (the same model before every request) | **82.9%** | 83.5% | 88 ms | **8.1%** |
+| `ultrafast` (the same, Neural Engine) | 82.7% | **85.4%** | **17 ms** | 10.8% |
+| `onnx` (opt-in) | 72.7% | 66.5% | 196 ms | 13.5% |
 | `light` | 44.8% | 64.1% | 60 ms | 56.8% |
 | LiteLLM Presidio guardrail\* | 65.5% | 73.6% | 60 ms | 100% |
 | LLM Guard (Anonymize) | 46.4% | 51.9% | 256 ms | n/a, library |
 
-Macro average over the 3 corpora of [privaite-bench](https://github.com/crp4222/privaite-bench) that PrivAiTe's model never trained on, 627 English documents labeled by their authors: TAB (127 court judgments labeled by law students), PIILO (200 student essays labeled by humans) and Privy (300 synthetic API payloads). The benchmark's 5 other corpora are left out of this table because the model trained on their train splits; none of the other systems lists these 3 in its training data. **Direct identifiers** are names, emails, phone numbers, ID, card and account numbers, secrets and addresses; one counts only when every character of it is masked. **Precision** is the share of masked characters that belong to a labeled entity, on TAB and Privy (PIILO labels only part of its personal data). **Latency** is per document on an Apple M1 Pro, on CPU except `ultrafast`. **Left in tool-call arguments** is the share of the 37 direct identifiers in Privy's 40 JSON records that still reach the provider when the record is sent inside a tool-call argument, a small sample: LiteLLM's guardrail does not parse tool-call JSON, and LLM Guard is a library with no notion of a request. \*Its detection is Presidio's: the first three columns are Presidio 2.2.364 alone, in-process, without the guardrail's HTTP hop.
+Macro average over the 3 corpora of [privaite-bench](https://github.com/crp4222/privaite-bench) that PrivAiTe's model never trained on, 627 English documents labeled by their authors: TAB (127 court judgments labeled by law students), PIILO (200 student essays labeled by humans) and Privy (300 synthetic API payloads). The benchmark's 5 other corpora are left out of this table because the model trained on their train splits; none of the other systems lists these 3 in its training data. **Direct identifiers** are names, emails, phone numbers, ID, card and account numbers, secrets and addresses; one counts only when every character of it is masked. **Precision** is the share of masked characters that belong to a labeled entity, on TAB and Privy (PIILO labels only part of its personal data). **Latency** is per document on an Apple M1 Pro, on CPU except `ultrafast`. **Left in tool-call arguments** is the share of the 37 direct identifiers in Privy's 40 JSON records that still reach the provider when the record is sent inside a tool-call argument, a small sample: LiteLLM's guardrail does not parse tool-call JSON, and LLM Guard is a library with no notion of a request. \*Its detection is Presidio's: the first three columns are Presidio 2.2.364 alone, in-process, without the guardrail's HTTP hop. \*\*Measured on another machine (a Windows PC), so compare the latency only roughly. "Once learned" is a calculated estimate for text sent again after the model has studied it.
 
-`onnx` and `light` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them; 0.8.5 matches the original 0.8.5 detection (a password that starts like a call or a variable is reported again, MiniLM control characters no longer fail a request, and code false positives are gone: a member access is not a URL, a constant is not a place) and adds the adaptive learning fix and a maintenance command, without a new run on these corpora; 0.9.0 adds rules for national numbers, devices and plates, and this table was not measured again for it. All 8 corpora, 25 systems, per-type tables and how to rerun them: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
+`onnx` and `light` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them; 0.8.5 matches the original 0.8.5 detection (a password that starts like a call or a variable is reported again, MiniLM control characters no longer fail a request, and code false positives are gone: a member access is not a URL, a constant is not a place) and adds the adaptive learning fix and a maintenance command, without a new run on these corpora; 0.9.0 adds rules for national numbers, devices and plates, and only the `adaptive` row was measured with them. All 8 corpora, 25 systems, per-type tables and how to rerun them: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
 
 ## Integrations
 
@@ -153,20 +145,20 @@ Macro average over the 3 corpora of [privaite-bench](https://github.com/crp4222/
 
 ## Threat model
 
-PrivAiTe does **local pseudonymization**, not anonymization: by default the real-to-placeholder mapping lives in memory for the duration of a request. The opt-in loopback-only persistent restoration store retains encrypted reversible mappings for up to seven days since issuance. It protects against the provider storing, training on or logging your raw values: for everything the detector catches, the provider receives placeholders, in message text, tool-call arguments and multimodal text. It does not protect against:
+PrivAiTe does **local pseudonymization**, not anonymization: by default the real-to-placeholder mapping lives in memory for the duration of a request. The default preset also keeps keyed hashes of learned values and an encrypted queue of requests waiting to be studied on disk, with their key in the same folder: protect that folder. The opt-in loopback-only persistent restoration store retains encrypted reversible mappings for up to seven days since issuance. It protects against the provider storing, training on or logging your raw values: for everything the detector catches, the provider receives placeholders, in message text, tool-call arguments and multimodal text. It does not protect against:
 
 - **Missed detections.** Detection is statistical; a value it does not recognize reaches the provider (see the [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)).
 - **Unrecognized secret formats:** unknown field names, encoded or split values, bare values without their field context.
 - **Re-identification.** The surrounding text can stay identifying ("the CEO of `<ORG_PVT_1>` who resigned in March"), and the provider can correlate requests within a session.
 - **A compromised local machine.** The mapping and the raw text live in local memory.
 - **A model inventing a value** instead of copying a placeholder: nothing can be restored then.
-- **The agent itself, in gateway mode.** The CLI keeps the real values locally, and its own prompt is relayed unscanned.
+- **The agent itself, in gateway mode.** The CLI keeps the real values locally, and its tool definitions are relayed unscanned.
 
 For GDPR or HIPAA, treat this as pseudonymization plus transfer minimization; you remain the data controller. The full version, including what the optional detection cache keeps in memory: [docs/threat-model.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/threat-model.md).
 
 ## Docs
 
-- **Presets:** `onnx` is the default. `light` is faster and needs no model download, but it misses names and secrets the default finds. `minilm` and `ultrafast` are opt-in: they run PrivAiTe's own model in place of the Privacy Filter, `ultrafast` on the Apple Neural Engine for agent CLIs on a Mac. Nothing changes unless you set one. [Presets](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
+- **Presets:** `adaptive` is the default. `onnx` checks every request with a large model before it leaves: it finds more at the first mention, but it is slower, needs about 4 GB of memory and learns nothing; with pip, run `python -m privaite download-models` before its first start. `light` is rules and spaCy only, without a model. `minilm` and `ultrafast` move PrivAiTe's own model to the synchronous path: it checks every request before it leaves, `ultrafast` on the Apple Neural Engine for agent CLIs on a Mac. [Presets](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
 - **Your own types and hard blocks:** regex `custom_patterns`, an `allow_list` for strings that only look like PII, a per-type fate, and `block_entities` for what must never leave. [Your policy, your types](https://github.com/danielabelski/PrivAiTe/blob/main/docs/policy.md)
 - **What is scanned and what is not:** the exact request fields. [API reference](https://github.com/danielabelski/PrivAiTe/blob/main/docs/api.md#what-gets-anonymized)
 - **Everything else:** [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md), [configuration](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md), [redacting PII before an LLM call](https://github.com/danielabelski/PrivAiTe/blob/main/docs/redact-pii-before-llm.md), [changelog](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md). To develop: clone, `pip install -e ".[dev]"`, `python -m privaite download-models`, then `python -m pytest tests/`.

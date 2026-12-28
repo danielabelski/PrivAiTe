@@ -11,18 +11,26 @@ text.
    `requirements` line points at the release archive of the fork, so Open WebUI
    installs it automatically. You can also install it into the Open WebUI
    environment yourself, which is the recommended path (see the first-run memory
-   note below): `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz"`.
+   note below): `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.0.tar.gz"`.
    A plain `pip install privaite` and the filter on the Open WebUI hub are the
    original project, not this fork.
 2. In Open WebUI: Admin Panel, Functions, "+", paste the contents of
    `privaite_filter.py`, save, then enable it.
 3. Open the function's valves to pick the preset and the languages. The default
-   `onnx` preset detects everything including secrets; switch to `light` for the
-   fast, zero false-positive path. `minilm` runs PrivAiTe's own model on CPU
-   instead of the Privacy Filter (a smaller download, several times faster);
-   `ultrafast` runs it on the Apple Neural Engine and only applies to an Open
-   WebUI installed natively on a Mac with `privaite[ane]`, not to the Docker
-   image. Both need a privaite release that ships them.
+   `adaptive` preset works on two paths: rules, a name dictionary and learned values
+   mask each request at once, and PrivAiTe's MiniLM model learns new names, secrets
+   and addresses in a background process the filter starts. An unknown value can
+   reach the provider until it is learned
+   ([what it does and misses](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-preset-the-default)).
+   `onnx` checks every request with a large model instead, `light` uses rules and
+   spaCy only, `minilm` runs PrivAiTe's own model before every request, and
+   `ultrafast` does so on the Apple Neural Engine of a natively installed Open WebUI.
+4. In Docker, keep the learned values across updates: set
+   `PRIVAITE_STATE_DIR=/app/backend/data/privaite`, a folder on Open WebUI's own data
+   volume. The key and the database are created there on the first request.
+
+A filter saved before 0.10.0 keeps the preset stored in its valves: set it to
+`adaptive` to switch.
 
 ## Blocking specific PII types
 
@@ -31,7 +39,8 @@ To make some types a hard stop instead, set the `block_entities` valve to a
 comma-separated list of PII types (e.g. `US_SSN,CREDIT_CARD`). A message containing
 any listed type is refused before it reaches the model, and Open WebUI shows the
 error; it names the type(s), never the value. Types not listed are still masked as
-usual. This needs a `privaite` build that supports `pii.block_entities`; on an
+usual. The default `adaptive` preset cannot reject: choose another one with this valve,
+or the filter refuses every request and says so. This needs a `privaite` build that supports `pii.block_entities`; on an
 older one the filter refuses the request rather than silently forwarding the PII.
 
 ## Notes
@@ -56,9 +65,10 @@ older one the filter refuses the request rather than silently forwarding the PII
   [outbound connections](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#outbound-connections).
 
 - **First use can get the container OOM-killed. Pre-install instead.** The
-  filter runs Presidio and spaCy inside Open WebUI and downloads the spaCy models
-  for your languages on first use (en_core_web_lg alone is ~560MB); the default
-  `onnx` preset downloads the Privacy Filter model on top of that. Installing and
+  default `adaptive` preset needs no spaCy model and downloads about 120MB, but its
+  background process takes about 700MB of memory. The other presets run spaCy inside
+  Open WebUI and download its models on first use (en_core_web_lg alone is ~560MB),
+  and `onnx` downloads the Privacy Filter model on top of that. Installing and
   loading all of it inside a running Open WebUI process is a real memory spike on
   top of Open WebUI's own footprint. This is not theoretical: the one external
   user who reported back on this integration had to bake `privaite` and the large
@@ -67,12 +77,12 @@ older one the filter refuses the request rather than silently forwarding the PII
 
   ```dockerfile
   FROM ghcr.io/open-webui/open-webui:main
-  RUN pip install --no-cache-dir "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz" && \
+  RUN pip install --no-cache-dir "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.0.tar.gz" && \
       python -m spacy download en_core_web_lg
   ```
 
-  Then the first request only loads what is already on disk. Using the `light`
-  preset (no ONNX model) or raising the container's memory limit also helps, and
+  Then the first request only loads what is already on disk (leave the spaCy line out
+  with `adaptive`). Raising the container's memory limit also helps, and
   running PrivAiTe as a standalone proxy avoids the problem entirely.
 - This is local pseudonymization, not guaranteed anonymization. See the Threat
   model in the main README.

@@ -1807,7 +1807,7 @@ async def test_extra_body_only_request_is_not_early_returned():
 
 @pytest.mark.parametrize(
     ("preset", "expected"),
-    [("minilm", "minilm"), ("ultrafast", "ultrafast"), ("light", "light"), ("turbo", "onnx")],
+    [("minilm", "minilm"), ("ultrafast", "ultrafast"), ("light", "light"), ("turbo", "adaptive")],
 )
 def test_the_guardrail_offers_the_minilm_presets(preset, expected):
     module = _load()

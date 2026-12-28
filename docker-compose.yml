@@ -14,4 +14,9 @@ services:
       - PRIVAITE_ADAPTIVE_FOREGROUND_PROFILE
     volumes:
       - ./config:/app/config:ro
+      # The key, the learned signatures and the queue: created on the first start.
+      - privaite-state:/state
     restart: unless-stopped
+
+volumes:
+  privaite-state:

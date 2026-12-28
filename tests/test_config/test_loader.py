@@ -117,7 +117,7 @@ def test_adaptive_pre_scan_invalid_environment(tmp_path, monkeypatch):
 
 def test_adaptive_pre_scan_false_does_not_enable_adaptive(tmp_path, monkeypatch):
     path = tmp_path / "config.yaml"
-    path.write_text("{}")
+    path.write_text("pii: {preset: onnx}")
     monkeypatch.setenv("PRIVAITE_ADAPTIVE_PRE_SCAN", "false")
     assert not load_config(path).pii.adaptive.enabled
 

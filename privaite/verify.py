@@ -22,9 +22,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import tempfile
 import time
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from typing import Any
 
@@ -46,6 +49,11 @@ _TOOL_ARGUMENTS = json.dumps(
     {"to": "marie.dupont@example.com", "card_on_file": "4111 1111 1111 1111"}
 )
 _TOOL_OUTPUT = "deploy.env line 3: SERVICE_API_KEY=sk-demo-0000-not-a-real-key"
+
+# In no dictionary and without a cue such as "my name is": the first mention goes
+# out as it is, and only the background model can recognize it.
+UNKNOWN_NAME = "Zorvath" + " Quillbrook"
+LEARN_SECONDS = 60
 
 
 def agent_payload(model: str) -> dict[str, Any]:
@@ -166,6 +174,9 @@ class VerificationResult:
     elapsed_ms: float
     startup_ms: float = 0.0
     request_ms: float = 0.0
+    # preset adaptive only: did the background learner teach the proxy a name that
+    # no rule and no dictionary knows? None when the preset does not learn.
+    learned: bool | None = None
 
     @property
     def leaked(self) -> list[Finding]:
@@ -173,7 +184,7 @@ class VerificationResult:
 
     @property
     def ok(self) -> bool:
-        return not self.leaked and self.restored
+        return not self.leaked and self.restored and self.learned is not False
 
 
 def _findings(body: str) -> list[Finding]:
@@ -189,7 +200,7 @@ def _placeholders(body: str) -> list[str]:
     return sorted(set(re.findall(r"<[A-Z][A-Z_]*_\d+>", body)))
 
 
-def _verify_config(base_url: str, preset: str, model: str) -> Any:
+def _verify_config(base_url: str, pii: dict[str, Any], model: str) -> Any:
     from privaite.config.schema import (
         AuthConfig,
         LiteLLMParams,
@@ -215,12 +226,50 @@ def _verify_config(base_url: str, preset: str, model: str) -> Any:
                 ),
             )
         ],
-        pii=PIIConfig(enabled=True, preset=preset),
+        pii=PIIConfig(**pii),
         logging=LoggingConfig(format="text", level="error"),
     )
 
 
-async def run_verification(preset: str = "onnx", model: str = "verify-model") -> VerificationResult:
+async def _learns(client: Any, capture: Capture, model: str) -> bool:
+    """Send a name only the model can recognize until the learner has taught it."""
+    deadline = time.monotonic() + LEARN_SECONDS
+    attempt = 0
+    while time.monotonic() < deadline:
+        attempt += 1
+        text = f"Note {attempt}: the contract was signed by {UNKNOWN_NAME} last week."
+        body = {"model": model, "messages": [{"role": "user", "content": text}]}
+        await client.post("/v1/chat/completions", json=body)
+        if UNKNOWN_NAME not in capture.bodies[-1]:
+            return True
+        await asyncio.sleep(1)
+    return False
+
+
+async def run_verification(
+    preset: str = "adaptive", model: str = "verify-model"
+) -> VerificationResult:
+    with tempfile.TemporaryDirectory(prefix="privaite-verify-") as state:
+        pii: dict[str, Any] = {"enabled": True, "preset": preset}
+        learner: AbstractContextManager[object] = nullcontext()
+        if preset == "adaptive":
+            import yaml
+
+            from privaite.config.schema import PIIConfig
+            from privaite.pii.learner_process import LearnerProcess
+
+            pii["adaptive"] = {
+                "database": str(Path(state) / "signatures.db"),
+                "key_file": str(Path(state) / "signatures.key"),
+            }
+            config_path = Path(state) / "privaite.yaml"
+            config_path.write_text(yaml.safe_dump({"pii": pii}), encoding="utf-8")
+            learner = LearnerProcess(config_path, PIIConfig(**pii).adaptive)
+        with learner:
+            return await _run_verification(preset, pii, model)
+
+
+async def _run_verification(preset: str, pii: dict[str, Any], model: str) -> VerificationResult:
     import httpx
 
     from privaite.app import create_app
@@ -238,7 +287,7 @@ async def run_verification(preset: str = "onnx", model: str = "verify-model") ->
 
         # 2. The same payload through the real application.
         starting = time.perf_counter()
-        app = create_app(_verify_config(capture.base_url, preset, model))
+        app = create_app(_verify_config(capture.base_url, pii, model))
         async with app.router.lifespan_context(app):
             sending = time.perf_counter()
             transport = httpx.ASGITransport(app=app)
@@ -246,8 +295,9 @@ async def run_verification(preset: str = "onnx", model: str = "verify-model") ->
                 response = await client.post(
                     "/v1/chat/completions", json=payload, timeout=httpx.Timeout(300)
                 )
-            answered = time.perf_counter()
-        wire = capture.bodies[-1]
+                answered = time.perf_counter()
+                wire = capture.bodies[-1]
+                learned = await _learns(client, capture, model) if preset == "adaptive" else None
         reply = response.json()["choices"][0]["message"].get("content") or ""
 
         return VerificationResult(
@@ -261,6 +311,7 @@ async def run_verification(preset: str = "onnx", model: str = "verify-model") ->
             elapsed_ms=(time.perf_counter() - started) * 1000,
             startup_ms=(sending - starting) * 1000,
             request_ms=(answered - sending) * 1000,
+            learned=learned,
         )
     finally:
         capture.stop()
@@ -288,6 +339,14 @@ def format_report(result: VerificationResult) -> str:
         f"Real values restored in the reply to the client: {'yes' if result.restored else 'no'}",
         f"Startup, model load included: {result.startup_ms / 1000:.1f} s",
         f"Request through the proxy: {result.request_ms:.0f} ms",
+        *(
+            [
+                "A name no rule knows, masked after background learning: "
+                + ("yes" if result.learned else "NO")
+            ]
+            if result.learned is not None
+            else []
+        ),
         "",
     ]
     if result.leaked:
@@ -296,6 +355,8 @@ def format_report(result: VerificationResult) -> str:
         lines.append("")
         lines.append("Detection is never perfect. Please report this output as an issue:")
         lines.append("  https://github.com/danielabelski/PrivAiTe/issues")
+    elif result.learned is False:
+        lines.append("RESULT: FAILED, the background learner did not teach the proxy a new name.")
     elif not result.restored:
         lines.append(
             "RESULT: FAILED, nothing leaked but the reply came back without the real values."
@@ -306,5 +367,5 @@ def format_report(result: VerificationResult) -> str:
     return "\n".join(lines)
 
 
-def verify(preset: str = "onnx") -> VerificationResult:
+def verify(preset: str = "adaptive") -> VerificationResult:
     return asyncio.run(run_verification(preset=preset))

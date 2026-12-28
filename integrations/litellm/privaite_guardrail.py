@@ -269,8 +269,8 @@ async def _restore_arguments(engine: Any, arguments: str, mapping: Any) -> str:
     return arguments if restored == parsed else json.dumps(restored, ensure_ascii=False)
 
 
-# The presets this guardrail offers; an unknown value falls back to "onnx".
-_PRESETS = ("light", "onnx", "minilm", "ultrafast")
+# The presets this guardrail offers; an unknown value falls back to "adaptive".
+_PRESETS = ("adaptive", "light", "onnx", "minilm", "ultrafast")
 
 
 def _require_preset(config_cls: Any, preset: str) -> None:
@@ -288,10 +288,12 @@ def _require_preset(config_cls: Any, preset: str) -> None:
 
 class PrivaiteGuardrail(CustomGuardrail):
     def __init__(self, **kwargs: Any) -> None:
-        self.preset = kwargs.pop("preset", None) or "onnx"
+        self.preset = kwargs.pop("preset", None) or "adaptive"
         if self.preset not in _PRESETS:
-            self.preset = "onnx"
-        self.languages = kwargs.pop("languages", None) or "en,fr"
+            self.preset = "adaptive"
+        self.languages = kwargs.pop("languages", None) or (
+            "en,ru,fr,de,es,pt" if self.preset == "adaptive" else "en,fr"
+        )
         deanon = kwargs.pop("deanonymize", True)
         self.deanonymize = (
             deanon
@@ -326,6 +328,7 @@ class PrivaiteGuardrail(CustomGuardrail):
             )
         self._engine: Any = None
         self._engine_key: Any = None
+        self._learner: Any = None
         self._lock = asyncio.Lock()
 
     def _languages(self) -> list[str]:
@@ -380,6 +383,17 @@ class PrivaiteGuardrail(CustomGuardrail):
                 deanonymization=DeanonymizationConfig(enabled=self.deanonymize),
                 block_entities=self.block_entities,
             )
+            learner = None
+            if self.preset == "adaptive":
+                # MiniLM learns in its own process; the first start creates the key and
+                # the database and downloads the model (~120 MB).
+                from privaite.pii.learner_process import LearnerProcess
+
+                learner = LearnerProcess.for_policy(config)
+                await asyncio.to_thread(learner.start)
+            if self._learner is not None:
+                await asyncio.to_thread(self._learner.stop)
+            self._learner = learner
             engine = PIIEngine(config)
             try:
                 await engine.initialize()

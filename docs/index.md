@@ -41,13 +41,13 @@ Detection runs locally and is best-effort, not a guarantee: the
 ## See it work in one command, no API key
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.9.0 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.10.0 python -m privaite verify
 ```
 
 It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request
 straight to it and then through PrivAiTe, and prints which planted values each
-request body contained. About 20 seconds on a laptop CPU once the image is
-pulled and about 3 GB of free memory, and it exits non-zero if a value leaks.
+request body contained. About 30 seconds on a laptop CPU once the image is
+pulled, and it exits non-zero if a value leaks.
 [What it prints and how to read it](verify.md).
 
 ---
@@ -142,17 +142,22 @@ The benchmark is public and reproducible. Run it yourself.
 
 ## Presets
 
-- **onnx (default).** The full suite. Detects classic personal data plus secrets
-  and passwords. Downloads a small model on first run (baked into the Docker
-  image).
+- **adaptive (default).** Two paths and a learning database. Synchronous: rules, a
+  name dictionary and learned values mask each request in milliseconds.
+  Asynchronous: PrivAiTe's MiniLM model studies the traffic in the background and
+  stores new names, secrets and addresses in a local database. The first start creates the key
+  and the database. [How it works and what it misses](configuration.md#adaptive-preset-the-default)
+- **onnx.** A large model checks every request before it leaves. Finds more at the
+  first mention; slower, about 4 GB of memory, no learning. With pip, run
+  `python -m privaite download-models` before its first start.
 - **light.** Presidio with PrivAiTe's recognizers; 0.5.0 also
   covers common structured-secret formats. No Privacy Filter model is loaded;
-  spaCy language models are still required. It misses names the default finds:
-  `privaite verify --preset light` reports the name in its own demo as leaked.
-- **minilm and ultrafast (opt-in).** PrivAiTe's own multilingual model in place
-  of the Privacy Filter: `minilm` on CPU anywhere, `ultrafast` on the Apple
+  spaCy language models are still required. It misses names
+  and secrets that `onnx` finds.
+- **minilm and ultrafast.** The same model on the synchronous path, before every
+  request, in place of the Privacy Filter: `minilm` on CPU anywhere, `ultrafast` on the Apple
   Neural Engine with Presidio running without spaCy, for agent CLIs on a Mac.
-  Nothing changes unless you set one. [Details](detection.md#privaite-minilm-opt-in)
+  [Details](detection.md#privaite-minilm)
 
 ---
 
@@ -164,14 +169,13 @@ This is a fork of [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe); the c
 Docker, model baked in, runs offline:
 
 ```bash
-docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.9.0
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.10.0
 ```
 
 Or pip:
 
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz"
-python -m privaite download-models
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.0.tar.gz"
 ```
 
 Then point your client at `http://localhost:8400/v1` with the key you chose. The

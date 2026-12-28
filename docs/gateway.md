@@ -85,7 +85,8 @@ gateway:
     # base_url: "https://chatgpt.com/backend-api/codex"     # Codex subscription login
 ```
 
-**Enable the detection cache for agent sessions.** Agent CLIs resend the whole
+**The detection cache is on with the default preset; turn it on yourself with the
+others.** Agent CLIs resend the whole
 conversation every turn, so without the cache every turn re-scans the entire
 history and the scrub cost grows with the context: on a large measured session
 the per-request scrub peaked at 42 s with Claude Code and 72 s with Codex,
@@ -97,6 +98,7 @@ details in the
 
 ```yaml
 pii:
+  preset: onnx
   detection_cache:
     enabled: true
 ```
@@ -273,10 +275,11 @@ fails if this page and the code drift apart, in either direction.
 - Responses typed item fields scanned: `computer_call.action`, `computer_call.actions`, `local_shell_call.action`, `shell_call.action`, `web_search_call.action`, `apply_patch_call.operation`, `file_search_call.queries`, `file_search_call.results`, `code_interpreter_call.code`, `code_interpreter_call.outputs`, `program.code`, `program_output.result`
 - Responses content and output parts relayed byte-for-byte: `input_image`, `input_file`, `input_audio`, `image`, `output_image`, `computer_screenshot`
 
-The unscanned `system` and `instructions` fields matter in practice: they are
+**The default preset, `adaptive`, turns `gateway.scrub_system` on; with the other
+presets it is off until you set it.** The `system` and `instructions` fields matter in practice: they are
 the agent's own prompt, and Claude Code injects your `CLAUDE.md` and project
-context there, so PII inside those reaches the provider. Keep secrets and
-personal data out of them, or set `gateway.scrub_system: true`. By default they
+context there, so with the option off PII inside those reaches the provider. Keep secrets and
+personal data out of them if you turn `gateway.scrub_system` off. Even then they
 are still read for policy: both go through the
 same `block_entities` gate, so a blocked type sitting in the agent's prompt
 rejects the request instead of being relayed.
@@ -306,7 +309,7 @@ The [agent-workflow benchmark](https://github.com/crp4222/privaite-bench/blob/ma
 drives real Claude Code and Codex sessions over a repository with 24 planted
 PII values and secrets and records every byte the provider actually receives.
 Directly, Claude Code sent 24/24 planted values to the provider and Codex
-20/24. Through the gateway with the default `onnx` preset, 0/24 reached the
+20/24. Through the gateway with the `onnx` preset, 0/24 reached the
 provider on that fixture; on a larger, more realistic session, 2 of 24 still
 got through. Both are secrets in `key=value` log lines, and the mechanism is
 now measured rather than guessed. It is a detection miss, not a routing bug:
@@ -338,9 +341,9 @@ that password was typed and placeholdered as an email (and therefore
 reversible) rather than redacted as a secret. The results page also carries the
 latency and cache measurements behind the recommendation above.
 
-The same larger session through the opt-in `ultrafast` preset (PrivAiTe's
+The same larger session through the `ultrafast` preset (PrivAiTe's
 MiniLM model on the Apple Neural Engine, Presidio without spaCy; see
-[detection](detection.md#privaite-minilm-opt-in)) leaked 0 of 24 in one run per
+[detection](detection.md#privaite-minilm)) leaked 0 of 24 in one run per
 cache setting, Claude Code read all 11 files (10 with the cache on) and its
 audit named the same tickets, variables and customers. The median scrub per request, on bodies of
 110 to 230 KB, was 3.4 s against 23.8 s for `onnx` in the same harness, and

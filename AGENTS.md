@@ -44,7 +44,12 @@ them as invariants, not suggestions.
    `block_entities` type no enabled detector can emit (conservative check: skipped
    when a detector's producible set is unknown) all raise at boot.
 7. **Config defaults are the safety posture, do not flip them casually.**
-   `preset: onnx` (72.7% of direct identifiers on the README benchmark), `on_error: block`,
+   The shipped configs and the image use `preset: adaptive`, the owner's decision for
+   this fork (29.1% of direct identifiers at the first mention, more once learned:
+   say so wherever the default is described), and so does a server config without a
+   preset (`_apply_default_preset`) and both integrations, which start the learner
+   with `LearnerProcess.for_policy`. Only the bare `PIIConfig()` class stays on
+   `preset: onnx` (72.7%): it starts nothing. `on_error: block`,
    `deanonymization.fuzzy_matching: false` (fuzzy can mis-substitute), detector
    `trust_remote_code: false`, `block_entities: []`.
 8. **An issued placeholder never equals a string already in the request.** The
@@ -81,6 +86,10 @@ learning. Fail closed on foreground detection/signature/anonymization errors.
 Queue failure is separately observable. Unknown values may pass before
 learning and not every value can be learned; never claim universal coverage.
 Keep the current production policy, canary and rollback procedure in sync.
+`preset: adaptive` is this profile for a new user: `LearnerProcess` starts the one
+learner as a child of the server (`adaptive.start_learner`), and the learner creates
+the key, the database and the queue. Production starts its own learner, so its
+configs keep `preset: minilm` and `start_learner` off.
 
 ## What is and isn't scanned (know the surface)
 
@@ -152,7 +161,8 @@ gate) is NOT automatically true here. Check both.
   through an allowlist of plaintext field names, never relayed raw. Relayed
   byte-for-byte: `thinking`/`redacted_thinking`, binary and opaque payloads,
   and the Responses opaque item types. The agent's own prompt (`system`,
-  `instructions`) is the one field read but not rewritten: it goes through
+  `instructions`) is masked like a message with `gateway.scrub_system`, which
+  `preset: adaptive` turns on; with the option off it is read but not rewritten: it goes through
   `PIIEngine.gate_document`, so `block_entities` still rejects the request while
   the prompt reaches the provider verbatim. The exact frozensets are documented
   in `docs/gateway.md` and pinned by `tests/test_gateway/test_gateway_docs.py`:

@@ -6,6 +6,8 @@ import argparse
 import asyncio
 import logging
 import os
+import sys
+import threading
 from collections import Counter
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -25,7 +27,12 @@ from privaite.pii.detector_presidio import PresidioDetector
 from privaite.pii.entity import PIIEntity, merge_entities
 from privaite.pii.learning_queue import DEFAULT_DISK_QUEUE_BYTES, DiskLearningQueue
 from privaite.pii.signature_backups import backup_signatures
-from privaite.pii.signatures import SignatureStore, is_learnable_signature
+from privaite.pii.signatures import (
+    SignatureStore,
+    is_learnable_signature,
+    join_split_spans,
+    street_addresses,
+)
 
 logger = logging.getLogger(__name__)
 MAX_BODY_BYTES = 512 * 1024
@@ -94,7 +101,8 @@ def create_learning_app(
     )
 
     async def detect_for_learning(text: str, language: str) -> list[PIIEntity]:
-        entities = await model.detect(text, language)
+        found = await model.detect(text, language)
+        entities = street_addresses(text, join_split_spans(text, found))
         return [
             entity
             for entity in entities
@@ -281,6 +289,7 @@ def main() -> None:
     parser.add_argument("--backup-dir", type=Path)
     parser.add_argument("--queue-disk-bytes", type=int, default=None)
     parser.add_argument("--port", type=int, default=8410)
+    parser.add_argument("--exit-with-parent", action="store_true", help="Stop when stdin closes")
     parser.add_argument(
         "--foreground-profile",
         choices=("standard", "fast"),
@@ -332,7 +341,19 @@ def main() -> None:
         foreground_profile=profile,
         pii_config=pii_config,
     )
-    uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.port, access_log=False))
+    if args.exit_with_parent:
+
+        def wait_for_parent() -> None:
+            # os.read, not sys.stdin: a blocked buffered read aborts the interpreter at exit.
+            while os.read(0, 1024):
+                pass
+            server.should_exit = True
+
+        threading.Thread(target=wait_for_parent, daemon=True).start()
+    server.run()
+    if not server.started:
+        sys.exit(3)
 
 
 if __name__ == "__main__":
