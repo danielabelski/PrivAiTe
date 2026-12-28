@@ -37,7 +37,7 @@ from privaite.pii.entity import PIIEntity, merge_entities
 from privaite.pii.mapping import PIIMapping, new_request_mapping
 from privaite.pii.probe import probe_step, scrub_probe
 from privaite.pii.recognizer_gov_id import ID_TYPES
-from privaite.pii.signatures import SignatureStore
+from privaite.pii.signatures import SignatureStore, street_addresses
 from privaite.pii.window_cache import inference_request
 
 logger = logging.getLogger("privaite.pii.engine")
@@ -1441,6 +1441,8 @@ class PIIEngine:
                     sig_entities = [
                         entity for entity in sig_entities if entity.entity_type in allowed_sig_types
                     ]
+                if self.config.adaptive.external_learner:
+                    sig_entities = street_addresses(text, sig_entities)
                 all_entities.extend(sig_entities)
             if self._adaptive_foreground_profile == "fast":
                 all_entities = [

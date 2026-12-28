@@ -32,7 +32,8 @@ All notable changes to this project are documented here. The format follows
 - The shipped configs scan for six
   languages instead of French and English.
 - The background learner stores a `LOCATION` only as a street with its house number; a
-  city or a street alone is no longer learned.
+  city or a street alone is no longer learned, and one that an older database holds is
+  no longer masked.
 - `dictionaries/names.tsv` moved to `privaite/data/names.tsv`; its path in the image
   is unchanged.
 

@@ -4,7 +4,9 @@ import pytest
 
 from privaite.config.schema import PIIConfig, PresidioDetectorConfig
 from privaite.pii.detector_fast_rules import FastRulesDetector
+from privaite.pii.engine import PIIEngine
 from privaite.pii.entity import PIIEntity
+from privaite.pii.learning_queue import DiskLearningQueue
 from privaite.pii.recognizer_address import StreetAddressRecognizer
 from privaite.pii.signatures import (
     SignatureStore,
@@ -131,3 +133,22 @@ def test_the_background_model_teaches_addresses():
     mapping = PIIConfig(preset="adaptive").detectors.minilm.label_mapping
     assert mapping["ADDRESS"] == "LOCATION"
     assert "LOCATION" not in mapping
+
+
+async def test_a_city_an_older_database_holds_stays_readable(tmp_path):
+    key, database = tmp_path / "s.key", tmp_path / "s.db"
+    key.write_bytes(b"k" * 32)
+    text = "From Dayton to Isla Curazao 2721"
+    with SignatureStore(str(database), b"k" * 32) as store:
+        store.learn(text, [_place(text, "Dayton"), _place(text, "Isla Curazao 2721")])
+        DiskLearningQueue(DiskLearningQueue.path_for(database), b"k" * 32).close()
+        config = PIIConfig(
+            preset="adaptive", adaptive={"database": str(database), "key_file": str(key)}
+        )
+        engine = PIIEngine(config)
+        await engine.initialize()
+        try:
+            masked, _ = await engine.scrub_document(text)
+        finally:
+            await engine.shutdown()
+    assert "Dayton" in masked and "Curazao" not in masked
