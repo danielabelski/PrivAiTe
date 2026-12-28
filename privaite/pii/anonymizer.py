@@ -28,6 +28,7 @@ class Anonymizer:
     # never enter the reversible map (that both allowed a wrong restore and let two
     # different values that mask to the same string cross-restore each other).
     _IRREVERSIBLE = frozenset({"mask", "redact"})
+    _MASKED = frozenset({"CREDIT_CARD", "CVV"})
 
     def is_irreversible(self, entity_type: str) -> bool:
         return self._method_for(entity_type) in self._IRREVERSIBLE
@@ -108,7 +109,7 @@ class Anonymizer:
 
     def _override(self, entity_type: str) -> EntityOverride | None:
         override = self.config.entity_overrides.get(entity_type)
-        if override or entity_type != "CREDIT_CARD" or self.config.method in self._IRREVERSIBLE:
+        if override or entity_type not in self._MASKED or self.config.method in self._IRREVERSIBLE:
             return override
         return EntityOverride(method="mask")
 

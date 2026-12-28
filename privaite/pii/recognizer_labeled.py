@@ -121,10 +121,43 @@ def _about(words: str) -> str:
     return rf"(?:\s(?:{words})(?:\s[\w.@:/-]{{1,64}}){{1,4}}?)?"
 
 
+# A security code or a PIN is a few digits, so only a separator or "is" may stand between
+# it and its label, and on the next line it has to be alone.
+_LABEL_START = r"(?:(?<![^\W_])|(?-i:(?<=[a-z])(?=[A-Z])))"
+_PAUSE = r"[^\w\n.?!$€£]"
+_CVV = r"(?P<CVV>\d{3,4})(?![^\W_])(?![.,:/-]\d)"
+_PIN = r"(?P<SECRET>\d{4,6})(?![^\W_])(?![.,:/-]\d)"
+
+
+def _code(label: str, about: str, verbs: str, value: str) -> str:
+    return (
+        rf"{_LABEL_START}{label}(?:\s(?:{about})(?=\s(?:{verbs})\s|\s?[:=,]))?"
+        rf"(?:{_PAUSE}{{1,4}}(?:{verbs})(?!\w))?"
+        rf"(?:{_PAUSE}{{1,20}}|{_PAUSE}{{0,8}}\n{_PAUSE}{{0,8}}(?=\d+[^\S\n]*(?:\n|\Z))){value}"
+    )
+
+
+_EN_CARD = r"(?:for|of|on) (?:the|this|your|my)(?: \w{1,10}){0,2} (?:card|account)|provided"
+_ES_CARD = r"de (?:(?:la|su|tu|mi|esta) )?(?:tarjeta|cuenta)(?: de \w{1,10})?"
+_RU_CARD = r"(?:от |для )?(?:\w{1,10} )?карт[ыеу]"
+
 _SECRET_WORDS = {
-    "en": (("pass",), ("pass", "pwd"), ("pass",), ("key", "token", "secret")),
-    "es": (("contrase", "clave"), ("contrase", "clave"), ("token", "clave", "llave")),
-    "ru": (("парол",), ("парол",), ("токен", "ключ")),
+    "en": (
+        ("pass",),
+        ("pass", "pwd"),
+        ("pass",),
+        ("key", "token", "secret"),
+        ("cvv", "cvc", "card"),
+        ("pin", "personal"),
+    ),
+    "es": (
+        ("contrase", "clave"),
+        ("contrase", "clave"),
+        ("token", "clave", "llave"),
+        ("cvv", "cvc", "código", "codigo"),
+        ("pin", "nip"),
+    ),
+    "ru": (("парол",), ("парол",), ("токен", "ключ"), ("cvv", "cvc"), ("пин",)),
 }
 _EN_ABOUT, _ES_ABOUT, _RU_ABOUT = (
     _about("for|to|of|on|at"),
@@ -141,18 +174,40 @@ _SECRET_PATTERNS = LanguagePatterns(
             rf"\s?\*{{0,2}}[:=—–]\*{{0,2}}\s{{0,2}}{_STRONG}",
             rf"pass(?:word|phrase|code)(?:{_EN_ABOUT}\sto)?\s{_STRONGER}",
             rf"{_NOT_KEY}(?:key|token|secret)(?:{_EN_ABOUT}(?:\sprovided)?\s(?:is|was)|\*{{0,2}}:\*{{0,2}})?\s{_KEY}",
+            _code(
+                r"(?:cv[vc]2?|card[ _-]?(?:security|verification)(?=[ _-]?(?:code|value|number)))"
+                r"(?:[ _-]?(?:code|value|number))?",
+                _EN_CARD,
+                "is|was|of",
+                _CVV,
+            ),
+            _code(
+                r"(?:pin(?:[ _-]?(?:code|number))?|personal identification number)",
+                _EN_CARD,
+                "is|was|of",
+                _PIN,
+            ),
         ],
         "es": [
             rf"{_ES_PASSWORD}{_ES_ABOUT}\s?(?:\s(?:es|era)\s|\*{{0,2}}[:=—–]\*{{0,2}}\s{{0,2}}){_LIKELY}",
             rf"{_ES_PASSWORD}{_ES_ABOUT}\s{_STRONG}",
             rf"{_NOT_KEY}(?:token|clave|llave)(?:\s(?:del?|api|secreta|acceso)){{0,3}}"
             rf"(?:\s(?:es|era)|:)?\s{_KEY}",
+            _code(
+                r"(?:cv[vc]2?|c[oó]digo de seguridad(?= de (?:\w{1,4} )?tarjeta))",
+                _ES_CARD,
+                "es|era",
+                _CVV,
+            ),
+            _code(r"(?:pin|nip)", _ES_CARD, "es|era", _PIN),
         ],
         "ru": [
             rf"парол\w{{1,3}}{_RU_ABOUT}\s?(?:это\s|\*{{0,2}}[:=—–-]\*{{0,2}}\s{{0,2}}){_LIKELY}",
             rf"парол\w{{1,3}}{_RU_ABOUT}\s{_STRONG}",
             rf"(?:токен|ключ)\w{{0,3}}(?:\s(?:api|апи|доступа|от|для|\w{{1,20}})){{0,3}}?"
             rf"\s?(?:это|[:=—–-])?\s{{0,2}}{_KEY}",
+            _code(r"cv[vc]2?(?:[ -]?код)?", _RU_CARD, "это", _CVV),
+            _code(r"пин(?:[ -]?код)?", _RU_CARD, "это", _PIN),
         ],
     },
     flags=re.IGNORECASE,
@@ -202,13 +257,13 @@ class PersonalDetailRecognizer(LabeledValueRecognizer):
 
 
 class SecretPhraseRecognizer(LabeledValueRecognizer):
-    """Passwords and keys named in a sentence; fields and commands are in
+    """Passwords, keys, PINs and card security codes named in a sentence; fields and commands are in
     `recognizer_secret.py`."""
 
     def __init__(self, supported_language: str = "en") -> None:
         super().__init__(
             "SecretPhraseRecognizer",
-            ["SECRET"],
+            ["CVV", "SECRET"],
             _SECRET_WORDS,
             _SECRET_PATTERNS,
             supported_language,

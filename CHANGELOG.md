@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-28
+
+### Added
+- Card security codes (`CVV`, 3 or 4 digits) and PINs (`SECRET`, 4 to 6 digits) are found
+  right behind their label in English, Spanish and Russian. A security code is masked for
+  good like a card number, a PIN is restored in the reply. Switch both off with
+  `disabled_recognizers: ["SecretPhraseRecognizer"]`.
+
 ## [0.12.0] - 2026-12-28
 
 ### Added

@@ -149,11 +149,11 @@ docker run -d -p 8400:8400 \
   -v privaite-state:/state \
   -e PRIVAITE_API_KEYS=change-me \
   -v $PWD/privaite.yaml:/app/config/privaite.yaml:ro \
-  ghcr.io/danielabelski/privaite:0.12.0
+  ghcr.io/danielabelski/privaite:0.13.0
 ```
 
 The image contains the default `adaptive` preset only. For `preset: onnx` or
-`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.12.0-full`), about
+`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.13.0-full`), about
 4 GB on disk: from the default image they refuse to start and name the missing
 spaCy models. To build it yourself: `docker build --target full .`
 
@@ -250,6 +250,9 @@ pii:
         method: "mask"       # ****************, irreversible
         masking_char: "*"
 ```
+
+Card security codes (`CVV`) behind their label get the same treatment since 0.13.0 and take
+their own override.
 
 Concretely: a card number detected in your request is
 destroyed on the way out, the provider sees `****************`, and the reply comes back

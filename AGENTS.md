@@ -23,7 +23,7 @@ them as invariants, not suggestions.
 4. **`mask` and `redact` are irreversible.** They must NOT enter the reversible
    mapping (`mapping.note()`, not `mapping.add()`). Two values that mask to the same
    string must never cross-restore. Only `placeholder` and `fake_replacement` are
-   reversible. `CREDIT_CARD` is masked unless the operator sets it
+   reversible. `CREDIT_CARD` and `CVV` are masked unless the operator sets them
    (`Anonymizer._override`), in every config and both integrations. Keep such a default out
    of the config model: `SessionRestoreStore.scope` hashes it, and a change there gives
    every open conversation new placeholders.

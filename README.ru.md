@@ -17,7 +17,7 @@ DB_PASSWORD=<SECRET_PVT_2>
 ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 ```
 
-Это реальный вывод движка с конфигом из поставки, а не макет. В ответе каждый плейсхолдер снова становится настоящим значением, в том числе при стриминге, поэтому агент может пользоваться паролем, которого провайдер не видел. Насовсем маскируются только номера карт. Чтобы и секреты удалялись насовсем, задайте для `SECRET` метод `redact`, это [настройка по типу](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Распознавание идёт локально и работает по принципу «насколько получится», без гарантий: [модель угроз](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#модель-угроз) говорит, что не покрыто.
+Это реальный вывод движка с конфигом из поставки, а не макет. В ответе каждый плейсхолдер снова становится настоящим значением, в том числе при стриминге, поэтому агент может пользоваться паролем, которого провайдер не видел. Насовсем маскируются только номера карт и коды CVV. Чтобы и секреты удалялись насовсем, задайте для `SECRET` метод `redact`, это [настройка по типу](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Распознавание идёт локально и работает по принципу «насколько получится», без гарантий: [модель угроз](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#модель-угроз) говорит, что не покрыто.
 
 По умолчанию PrivAiTe работает на двух путях. **Синхронный** за миллисекунды скрывает данные в каждом запросе по правилам, словарю имён и всему уже выученному. **Асинхронный** запускает в фоне собственную модель PrivAiTe, [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm), и через локальную базу учит первый путь новым именам, секретам и адресам. [Как это работает и чего стоит](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#об-этом-форке).
 
@@ -31,11 +31,12 @@ ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 | **Дата рождения** рядом со словами «дата рождения» или такими же по-английски и по-испански; остальные даты остаются читаемыми | включено сразу |
 | **Больше форматов секретов**: ключи DigitalOcean, SendGrid, Slack app, Yandex Cloud, Tavily, Groq и NVIDIA, временные ключи AWS, поля `passphrase`, 64 формата из Gitleaks | включено сразу |
 | **Пароли вне полей**: в предложении (русский, английский, испанский) и в командах вроде `mysql -p`, `sshpass -p` и `curl -u` | включено сразу |
+| **PIN и коды безопасности карт** сразу после своего слова (`PIN`, `пин-код`, `NIP`, `CVV`, `CVC`), на русском, английском и испанском; PIN возвращается в ответе, код карты маскируется насовсем, как её номер | включено сразу |
 | **Номера устройств и автомобилей**: IMEI, ICCID и национальные форматы номерных знаков | включено сразу |
 | **Нет списка моделей**: имя любой модели уходит вашему провайдеру или роутеру без изменений, а `GET /v1/models` возвращает его список | включено в конфиге OpenAI ниже; в других — [`model_name: "*"`](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#any-model-of-an-upstream-router) |
 | **[Адреса](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#street-addresses)**: улица с номером дома на английском, испанском, русском, немецком, французском и португальском | включены сразу |
 | **Русские имена во всех падежах** | включены сразу |
-| **Словарь имён**: 90 166 имён и фамилий Европы, США, России и Балкан; маскируются только полные имена, а не отдельные слова | включён сразу |
+| **Словарь имён**: 90 166 имён и фамилий Европы, США, России и Балкан; маскируются только полные имена, а не отдельные слова. Полному имени после обращения («Mr», «г-жа») и известному имени с незнакомой фамилией запись фамилии в словаре не нужна | включён сразу |
 | **Распространение имён**: имя, найденное один раз, маскируется во всём запросе | `pii.propagate_names` |
 | **Два пути**: правила отвечают сразу, а MiniLM в фоне изучает новые имена, секреты и адреса и записывает их в локальную базу | [включено сразу](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-preset-the-default) |
 
@@ -55,12 +56,12 @@ ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 
 **Не смешивайте два проекта.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` на Docker Hub и страница в каталоге Open WebUI — это оригинал, без этих изменений. Форка нет ни на PyPI, ни на Docker Hub. С версии 0.9.0 нумерация у форка своя, поэтому одинаковый номер в двух проектах не означает одинаковый код. О проблемах форка пишите в [его Issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Теги образа:** `0.12.0` и `latest` — релизы для amd64 и arm64; `main` — последний коммит, только amd64. В них схема по умолчанию с двумя путями. Те же теги с `-full` (`0.12.0-full`, `latest-full`) содержат ещё и модели [других пресетов](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#другие-пресеты): те запускаются только из образа `-full`.
+**Теги образа:** `0.13.0` и `latest` — релизы для amd64 и arm64; `main` — последний коммит, только amd64. В них схема по умолчанию с двумя путями. Те же теги с `-full` (`0.13.0-full`, `latest-full`) содержат ещё и модели [других пресетов](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#другие-пресеты): те запускаются только из образа `-full`.
 
 ## Посмотреть в работе одной командой, без API-ключа
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.12.0 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.13.0 python -m privaite verify
 ```
 
 ```text
@@ -78,15 +79,15 @@ RESULT: PASSED, every planted value was replaced before the request left.
 
 **Docker:** модель распознавания встроена в образ, поэтому он работает офлайн. `PRIVAITE_API_KEYS` — ключ, который ваш клиент отправляет в PrivAiTe (любое значение); `OPENAI_API_KEY` — ваш настоящий ключ провайдера, он остаётся в контейнере.
 ```bash
-docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.12.0
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.13.0
 ```
 
 Контейнер готов, когда `http://localhost:8400/ready` отвечает 200. В томе `privaite-state` лежат ключ и всё выученное: с ним они переживут обновление контейнера. Нужно около 1,5 ГБ памяти.
 
 **pip** (Python 3.11–3.13): тот же прокси с тем же конфигом из поставки, он пересылает в OpenAI имя любой модели.
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.12.0.tar.gz"
-curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.12.0/config/privaite.openai.yaml
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.13.0.tar.gz"
+curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.13.0/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
@@ -107,8 +108,8 @@ OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config pr
 
 Например, `onnx` в Docker:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.12.0/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
-docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.12.0-full
+curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.13.0/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
+docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.13.0-full
 ```
 
 Через pip возьмите тот же `privaite.yaml`, скачайте нужные ему модели spaCy и запустите:
@@ -133,7 +134,7 @@ gateway:
 
 Запустите контейнер только на localhost, затем выполните `ANTHROPIC_BASE_URL=http://localhost:8400 claude` (PowerShell: `$env:ANTHROPIC_BASE_URL="http://localhost:8400"; claude`):
 ```bash
-docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.12.0
+docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.13.0
 ```
 
 Поддержка Codex в бете; настройка, сканируемая поверхность и ограничения — в [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). В перехвате реальных сессий на репозитории с 24 подложенными значениями Claude Code при прямой работе отправил провайдеру 24 из 24, а Codex — 20 из 24. Через шлюз с пресетом `onnx` на маленьком примере не дошло ни одного, на большой сессии дошли 2 из 24; пресет по умолчанию, `adaptive`, там не измеряли: [замер](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
@@ -161,7 +162,7 @@ docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KE
 | Пароли | 6 | 33% | 83% | 83% |
 | **Всего** | 450 | **82%** | **95%** | 95% |
 
-Доля значений, скрытых полностью, на трёх корпусах, описанных ниже. Подписи документов и правило для имён после обращения («Mr», «Dr.») добавлены после просмотра этого теста, а большинство обращений стоит в его судебных решениях, поэтому на других текстах ждите меньше: на четырёх других корпусах с первого упоминания скрывается от 24% до 71% полных имён. Шести паролей слишком мало для выводов; из 55 размеченных паролей и ключей API в четырёх корпусах (включая эти шесть) правила скрывают с первого упоминания 37.
+Доля значений, скрытых полностью, на трёх корпусах, описанных ниже. Подписи документов и правило для имён после обращения («Mr», «Dr.») добавлены после просмотра этого теста, а большинство обращений стоит в его судебных решениях, поэтому на других текстах ждите меньше: на четырёх других корпусах с первого упоминания скрывается от 24% до 71% полных имён. Шести паролей слишком мало для выводов; из 55 размеченных паролей и ключей API в четырёх корпусах (включая эти шесть) правила скрывают с первого упоминания 37. PIN и коды карт посчитаны отдельно: правила скрывают 28 из 38 размеченных в двух из этих корпусов, по формулировкам которых правило и писалось, а выучить остальные модель не может.
 
 **Те же данные в сравнении с другими инструментами.** В каждой строке одни и те же 450 значений.
 
@@ -177,7 +178,7 @@ docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KE
 
 Значения взяты из 3 корпусов [privaite-bench](https://github.com/crp4222/privaite-bench), на которых модель PrivAiTe не обучалась: 627 англоязычных документов, размеченных их авторами, — TAB (127 судебных решений), PIILO (200 студенческих эссе) и Privy (300 синтетических API-запросов). Значение засчитывается, только если скрыт каждый его символ. **Точность** — доля замаскированных символов, принадлежащих любой размеченной сущности, на TAB и Privy (PIILO размечает лишь часть своих персональных данных). **Задержка** — на документ на Apple M1 Pro, на CPU, кроме `ultrafast`. \*Распознавание у него от Presidio: строка — Presidio 2.2.364 сам по себе, в процессе, без HTTP-перехода guardrail; аргументы вызовов инструментов этот guardrail не читает ([измерено](https://github.com/danielabelski/PrivAiTe/blob/main/docs/comparison.md#the-tool-call-gap-measured)). \*\*Измерено на другой машине (ПК с Windows), поэтому задержку можно сравнивать лишь примерно. «После обучения» — расчётная оценка для повторно отправленного текста, когда модель его уже изучила.
 
-Строка `adaptive` — версия 0.12.0; остальные посчитаны по опубликованным прогонам privaite-bench (PrivAiTe 0.8.5). Все 8 корпусов, 25 систем и все размеченные типы, включая те, что режим по умолчанию оставляет открытыми: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Подробности о модели, включая ложные срабатывания на коде: [распознавание](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
+Строка `adaptive` — версия 0.13.0; остальные посчитаны по опубликованным прогонам privaite-bench (PrivAiTe 0.8.5). Все 8 корпусов, 25 систем и все размеченные типы, включая те, что режим по умолчанию оставляет открытыми: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Подробности о модели, включая ложные срабатывания на коде: [распознавание](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
 
 ## Интеграции
 
@@ -189,7 +190,7 @@ docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KE
 PrivAiTe делает **локальную псевдонимизацию**, а не анонимизацию: соответствие настоящих значений плейсхолдерам живёт в памяти на время запроса. Пресет по умолчанию также хранит на диске хеши выученных значений с ключом и зашифрованную очередь запросов, ожидающих изучения; ключ лежит в той же папке, поэтому защитите её. Опциональное локальное хранилище сохраняет зашифрованные соответствия до 7 дней. Он защищает от того, что провайдер сохранит, использует для обучения или залогирует ваши исходные значения: для всего, что нашёл детектор, провайдер получает плейсхолдеры — в тексте сообщений, аргументах вызовов инструментов и текстовых частях мультимодальных сообщений. Он не защищает от:
 
 - **Пропущенных распознаваний.** Распознавание статистическое; значение, которое оно не узнало, доходит до провайдера (см. [бенчмарк](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#бенчмарк)).
-- **Неизвестных форматов секретов:** незнакомые имена полей, закодированные или разбитые значения, голые значения без контекста поля.
+- **Неизвестных форматов секретов:** незнакомые имена полей, закодированные или разбитые значения, голые значения без контекста поля, например PIN или код карты отдельным аргументом инструмента.
 - **Повторной идентификации.** Окружающий текст может оставаться узнаваемым («генеральный директор `<ORG_PVT_1>`, ушедший в отставку в марте»), а провайдер может сопоставлять запросы внутри сессии.
 - **Скомпрометированной локальной машины.** Соответствие и исходный текст лежат в локальной памяти.
 - **Модели, выдумавшей значение** вместо копирования плейсхолдера: тогда восстанавливать нечего.

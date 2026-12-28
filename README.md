@@ -17,7 +17,7 @@ DB_PASSWORD=<SECRET_PVT_2>
 ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 ```
 
-That is real engine output with the shipped config, not a mock-up. In the reply, every placeholder becomes the real value again, streaming included, so the agent can use a password it never showed the provider. Only card numbers are masked for good. To destroy secrets too, set `SECRET` to `redact`, a [per-type setting](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Detection runs locally and is best-effort, not a guarantee: the [threat model](https://github.com/danielabelski/PrivAiTe#threat-model) says what it does not cover.
+That is real engine output with the shipped config, not a mock-up. In the reply, every placeholder becomes the real value again, streaming included, so the agent can use a password it never showed the provider. Only card numbers and security codes are masked for good. To destroy secrets too, set `SECRET` to `redact`, a [per-type setting](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Detection runs locally and is best-effort, not a guarantee: the [threat model](https://github.com/danielabelski/PrivAiTe#threat-model) says what it does not cover.
 
 By default PrivAiTe works on two paths. The **synchronous** one masks each request with rules, a name dictionary and everything learned so far, in milliseconds. The **asynchronous** one runs PrivAiTe's own model, [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm), in the background and teaches the first path new names, secrets and addresses through a local database. [How it works and what it costs](https://github.com/danielabelski/PrivAiTe#about-this-fork).
 
@@ -31,11 +31,12 @@ By default PrivAiTe works on two paths. The **synchronous** one masks each reque
 | **Birth dates** next to "date of birth" or the same words in Spanish or Russian; every other date stays readable | on by default |
 | **More secret formats**: DigitalOcean, SendGrid, Slack app, Yandex Cloud, Tavily, Groq and NVIDIA keys, temporary AWS key ids, `passphrase` fields, 64 formats from Gitleaks | on by default |
 | **Passwords outside a field**: in a sentence (English, Spanish, Russian) and in commands such as `mysql -p`, `sshpass -p` and `curl -u` | on by default |
+| **PINs and card security codes** right behind their word (`PIN`, `NIP`, `CVV`, `CVC`), in English, Spanish and Russian; a PIN comes back in the reply, a security code is masked for good like a card number | on by default |
 | **Device numbers and licence plates**: IMEI, ICCID and national plate formats | on by default |
 | **No model list**: every model name goes to your provider or router unchanged, and `GET /v1/models` returns its list | on in the OpenAI config below; elsewhere [`model_name: "*"`](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#any-model-of-an-upstream-router) |
 | **[Street addresses](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#street-addresses)**: a street with a house number, in English, Spanish, Russian, German, French and Portuguese | on by default |
 | **Russian names in every case form** | on by default |
-| **Name dictionary**: 90,166 first names and surnames from Europe, the US, Russia and the Balkans; only full names are masked, not single words | on by default |
+| **Name dictionary**: 90,166 first names and surnames from Europe, the US, Russia and the Balkans; only full names are masked, not single words. A full name after a title ("Mr", "Sra."), or a known first name with an unknown surname, needs no dictionary entry for the surname | on by default |
 | **Name propagation**: a name found once is masked everywhere in the request | `pii.propagate_names` |
 | **Two paths**: rules answer at once, and MiniLM learns new names, secrets and addresses in the background into a local database | [on by default](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-preset-the-default) |
 
@@ -55,12 +56,12 @@ All of it is on without any setting: the first start creates the key, the databa
 
 **Do not mix the two projects.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` on Docker Hub and the Open WebUI hub listing are the original, without these changes. The fork is not on PyPI or Docker Hub. Its versions are its own from 0.9.0 on, so the same number in both projects does not mean the same code. Report problems with the fork in [its issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Image tags:** `0.12.0` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only. They contain the default two-path scheme. The same tags with `-full` (`0.12.0-full`, `latest-full`) also contain the models of the [other presets](https://github.com/danielabelski/PrivAiTe#other-presets), which start only from a `-full` image.
+**Image tags:** `0.13.0` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only. They contain the default two-path scheme. The same tags with `-full` (`0.13.0-full`, `latest-full`) also contain the models of the [other presets](https://github.com/danielabelski/PrivAiTe#other-presets), which start only from a `-full` image.
 
 ## See it work in one command, no API key
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.12.0 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.13.0 python -m privaite verify
 ```
 
 ```text
@@ -78,15 +79,15 @@ It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request
 
 **Docker:** the detection model is baked in, so it runs offline. `PRIVAITE_API_KEYS` is the key your client sends to PrivAiTe (pick any value); `OPENAI_API_KEY` is your real provider key, which stays in the container.
 ```bash
-docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.12.0
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.13.0
 ```
 
 The container is ready when `http://localhost:8400/ready` answers 200. The `privaite-state` volume holds the key and everything learned, so both survive an upgrade of the container. It needs about 1.5 GB of memory.
 
 **pip** (Python 3.11 to 3.13): the same proxy with the same shipped config, which forwards any model name to OpenAI.
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.12.0.tar.gz"
-curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.12.0/config/privaite.openai.yaml
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.13.0.tar.gz"
+curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.13.0/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
@@ -107,8 +108,8 @@ The default two-path scheme needs no setting. Everything else is one line in the
 
 For example `onnx`, in Docker:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.12.0/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
-docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.12.0-full
+curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.13.0/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
+docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.13.0-full
 ```
 
 With pip, take the same `privaite.yaml`, download the spaCy models it needs, then start:
@@ -133,7 +134,7 @@ gateway:
 
 Start it on localhost only, then run `ANTHROPIC_BASE_URL=http://localhost:8400 claude` (PowerShell: `$env:ANTHROPIC_BASE_URL="http://localhost:8400"; claude`):
 ```bash
-docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.12.0
+docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.13.0
 ```
 
 Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). In wire-level captures of real sessions on a repository with 24 planted values, Claude Code sent 24 of 24 to its provider and Codex 20 of 24 when run directly. Through the gateway with the `onnx` preset, none reached it on the small fixture and 2 of 24 did on a larger session; the default `adaptive` preset was not measured there: [the measurement](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
@@ -161,7 +162,7 @@ Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md
 | Passwords | 6 | 33% | 83% | 83% |
 | **All** | 450 | **82%** | **95%** | 95% |
 
-Share of values masked in full, on the three corpora described below. The document labels and the title rule for names ("Mr", "Dr.") were added after looking at this test, and most titles stand in its court judgments, so expect less on other text: on four other corpora 24% to 71% of full names are masked at the first mention. Six passwords are too few to conclude from; on 55 labeled passwords and API keys of four corpora (these six included), the rules mask 37 at the first mention.
+Share of values masked in full, on the three corpora described below. The document labels and the title rule for names ("Mr", "Dr.") were added after looking at this test, and most titles stand in its court judgments, so expect less on other text: on four other corpora 24% to 71% of full names are masked at the first mention. Six passwords are too few to conclude from; on 55 labeled passwords and API keys of four corpora (these six included), the rules mask 37 at the first mention. PINs and card security codes are counted apart: the rules mask 28 of the 38 labeled ones in two of those corpora, whose wording was used to write the rule, and the model cannot learn the rest.
 
 **The same data, compared with other tools.** The same 450 values for every row.
 
@@ -177,7 +178,7 @@ Share of values masked in full, on the three corpora described below. The docume
 
 The values come from the 3 corpora of [privaite-bench](https://github.com/crp4222/privaite-bench) that PrivAiTe's model never trained on, 627 English documents labeled by their authors: TAB (127 court judgments), PIILO (200 student essays) and Privy (300 synthetic API payloads). A value counts only when every character of it is masked. **Precision** is the share of masked characters that belong to any labeled entity, on TAB and Privy (PIILO labels only part of its personal data). **Latency** is per document on an Apple M1 Pro, on CPU except `ultrafast`. \*Its detection is Presidio's: the row is Presidio 2.2.364 alone, in-process, without the guardrail's HTTP hop; the guardrail also does not read tool-call arguments ([measured](https://github.com/danielabelski/PrivAiTe/blob/main/docs/comparison.md#the-tool-call-gap-measured)). \*\*Measured on another machine (a Windows PC), so compare the latency only roughly. "Once learned" is a calculated estimate for text sent again after the model has studied it.
 
-The `adaptive` row is 0.12.0; the other rows are computed from the published privaite-bench runs (PrivAiTe 0.8.5). All 8 corpora, 25 systems and every labeled type, also the ones the default preset leaves readable: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
+The `adaptive` row is 0.13.0; the other rows are computed from the published privaite-bench runs (PrivAiTe 0.8.5). All 8 corpora, 25 systems and every labeled type, also the ones the default preset leaves readable: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Details on the model, false positives on code included: [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm).
 
 ## Integrations
 
@@ -189,7 +190,7 @@ The `adaptive` row is 0.12.0; the other rows are computed from the published pri
 PrivAiTe does **local pseudonymization**, not anonymization: by default the real-to-placeholder mapping lives in memory for the duration of a request. The default preset also keeps keyed hashes of learned values and an encrypted queue of requests waiting to be studied on disk, with their key in the same folder: protect that folder. The opt-in loopback-only persistent restoration store retains encrypted reversible mappings for up to seven days since issuance. It protects against the provider storing, training on or logging your raw values: for everything the detector catches, the provider receives placeholders, in message text, tool-call arguments and multimodal text. It does not protect against:
 
 - **Missed detections.** Detection is statistical; a value it does not recognize reaches the provider (see the [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)).
-- **Unrecognized secret formats:** unknown field names, encoded or split values, bare values without their field context.
+- **Unrecognized secret formats:** unknown field names, encoded or split values, bare values without their field context, such as a PIN or a security code that is a tool-call argument of its own.
 - **Re-identification.** The surrounding text can stay identifying ("the CEO of `<ORG_PVT_1>` who resigned in March"), and the provider can correlate requests within a session.
 - **A compromised local machine.** The mapping and the raw text live in local memory.
 - **A model inventing a value** instead of copying a placeholder: nothing can be restored then.

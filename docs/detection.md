@@ -162,7 +162,7 @@ Neither is perfect alone:
 
 \*\*Measured on another machine, so compare the latency only roughly; "once learned" is a calculated estimate for text sent again. `adaptive` learns names, secrets and street addresses only: single names, unlabeled dates and other context-only types are not masked on purpose, and they are not counted here ([what it does](configuration.md#adaptive-preset-the-default)).
 
-\*Share of 450 full names, emails, phone numbers, personal documents and passwords fully masked, on the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `adaptive` is 0.12.0; the other rows are computed from the published runs of 0.8.5. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
+\*Share of 450 full names, emails, phone numbers, personal documents and passwords fully masked, on the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `adaptive` is 0.13.0; the other rows are computed from the published runs of 0.8.5. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
 
 **`onnx`** combines contextual recognition with structured rules. **`light`** uses Presidio and the same structured-secret rules; it has no contextual Privacy Filter model, and needs no model download beyond the spaCy language models. It misses names that no cue introduces when the text is not in the first configured language.
 
@@ -332,6 +332,13 @@ without a `password=` field:
   "пароль от сервера ...", "the API key for ... is ...". The value needs a digit or a symbol
   next to letters, so "password is required" stays; a password that is a plain word is not
   found. Switch it off with `disabled_recognizers: ["SecretPhraseRecognizer"]`.
+- **PINs and card security codes** right behind their label: `PIN: ...`, `NIP: ...`,
+  `account_pin`, `пин-код ...` (4 to 6 digits, `SECRET`, restored in the reply) and `CVV: ...`,
+  `CVC`, `card security code`, `código de seguridad de la tarjeta` (3 or 4 digits, `CVV`,
+  masked for good like a card number). Without the label nothing is reported, "security
+  code" alone is not a label, and a later copy of the bare digits stays readable. A tool
+  argument is scanned without its field name, so `{"cvv": "..."}` there is missed. The
+  same recognizer name switches them off.
 - **In a command**: `mysql -p`, `sshpass -p`, `docker login -p`, `redis-cli -a`,
   `curl -u user:...`, `PGPASSWORD=` and `login ... password ...` of a netrc file.
 - **In a field called only `token`, `secret`, `auth`, `credential`** or named like
