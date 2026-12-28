@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 2520" width="1240" height="2520" role="img" aria-labelledby="t d"><title id="t">How to install PrivAiTe and use it with Claude Code, Codex and OpenCode</title><desc id="d">A comic in nine panels: the problem, what PrivAiTe does, the configuration file, the Docker command, the setup of Claude Code, Codex and OpenCode, a request with a password replaced by a placeholder, and the limits.</desc><defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.6" fill="#000" opacity=".06"/></pattern></defs><rect width="1240" height="2520" fill="#fff6df"/>
+<text x="620.0" y="62" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="37" font-weight="700" fill="#1d1d2b" text-anchor="middle">PrivAiTe: what happens on your laptop stays on your laptop</text>
+<text x="620.0" y="102" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="24" font-weight="400" fill="#1d1d2b" text-anchor="middle">Set it up for Claude Code, Codex and OpenCode in four steps</text>
+<rect x="30" y="150" width="575" height="440" rx="10" fill="#ffe3e3" stroke="#1d1d2b" stroke-width="5"/>
+<rect x="30" y="150" width="575" height="440" rx="10" fill="url(#dots)"/>
+<rect x="22" y="140" width="221.4" height="48" fill="#ffd93b" stroke="#1d1d2b" stroke-width="4"/>
+<circle cx="50" cy="164" r="17" fill="#1d1d2b"/>
+<text x="50" y="172" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<text x="78" y="172" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="23" font-weight="700" fill="#1d1d2b" text-anchor="start">The problem</text>
+<rect x="50" y="206" width="300" height="78" rx="20" fill="#fff" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M122 282 L135 340 L148 282" fill="#fff" stroke="#1d1d2b" stroke-width="3.5" stroke-linejoin="round"/><rect x="122" y="278" width="26" height="5" fill="#fff"/>
+<text x="200.0" y="236" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="21" font-weight="700" fill="#1d1d2b" text-anchor="middle">I read your .env and sent</text>
+<text x="200.0" y="264" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="21" font-weight="700" fill="#1d1d2b" text-anchor="middle">it to the cloud. All of it!</text>
+<g transform="translate(135 460) scale(1.05)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -62 V-80"/><circle cx="0" cy="-87" r="8" fill="#ff6b6b"/><rect x="-46" y="-62" width="92" height="68" rx="16" fill="#7cc7ff"/><rect x="-34" y="-48" width="68" height="40" rx="10" fill="#fff"/><circle cx="-15" cy="-34" r="5" fill="#1d1d2b"/><circle cx="15" cy="-34" r="5" fill="#1d1d2b"/><g transform="translate(0 -20) scale(.7)"><path d="M-14 0 Q0 14 14 0" fill="none"/></g><rect x="-36" y="12" width="72" height="60" rx="12" fill="#7cc7ff"/><path d="M-36 26 L-60 44 M36 26 L60 44"/><path d="M-16 72 V90 M16 72 V90"/></g>
+<g transform="rotate(-6 312.44 445.5)"><rect x="210" y="425" width="204.88000000000002" height="41" fill="#fff" stroke="#1d1d2b" stroke-width="3"/>
+<text x="222" y="448" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="17" font-weight="700" fill="#1d1d2b">DB_PASSWORD=hunter2</text>
+</g>
+<path d="M220 502 H409 M397 491 L415 502 L397 513" fill="none" stroke="#e03131" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(508 495) scale(0.8)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-70 34 Q-104 30 -96 -2 Q-90 -26 -62 -24 Q-54 -64 -10 -60 Q26 -72 44 -36 Q88 -40 94 -4 Q98 34 62 34 Z" fill="#e8ecff"/><circle cx="-18" cy="-14" r="5" fill="#1d1d2b"/><circle cx="18" cy="-14" r="5" fill="#1d1d2b"/><g transform="translate(0 6)"><ellipse cx="0" cy="4" rx="9" ry="12" fill="#1d1d2b"/></g></g>
+<rect x="415" y="206" width="170" height="50" rx="20" fill="#fff" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M485 254 L498 284 L511 254" fill="#fff" stroke="#1d1d2b" stroke-width="3.5" stroke-linejoin="round"/><rect x="485" y="250" width="26" height="5" fill="#fff"/>
+<text x="500.0" y="236" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="21" font-weight="700" fill="#1d1d2b" text-anchor="middle">You WHAT?</text>
+<g transform="translate(500 332) scale(0.66)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-52 92 Q-54 20 0 20 Q54 20 52 92 Z" fill="#ff9f5a"/><path d="M-14 22 L0 42 L14 22" fill="#fff"/><circle cx="0" cy="-20" r="40" fill="#ffd9b8"/><path d="M-42 -22 Q-46 -66 0 -66 Q46 -66 42 -22 Q30 -44 6 -42 Q-24 -40 -42 -22 Z" fill="#5b3a29"/><circle cx="-14" cy="-16" r="5" fill="#1d1d2b"/><circle cx="14" cy="-16" r="5" fill="#1d1d2b"/><g transform="translate(0 2)"><ellipse cx="0" cy="4" rx="9" ry="12" fill="#1d1d2b"/></g></g>
+<rect x="635" y="150" width="575" height="440" rx="10" fill="#dcf7e8" stroke="#1d1d2b" stroke-width="5"/>
+<rect x="635" y="150" width="575" height="440" rx="10" fill="url(#dots)"/>
+<rect x="627" y="140" width="248.20000000000002" height="48" fill="#ffd93b" stroke="#1d1d2b" stroke-width="4"/>
+<circle cx="655" cy="164" r="17" fill="#1d1d2b"/>
+<text x="655" y="172" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<text x="683" y="172" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="23" font-weight="700" fill="#1d1d2b" text-anchor="start">Meet PrivAiTe</text>
+<rect x="755" y="206" width="435" height="106" rx="20" fill="#fff" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M909 310 L922 362 L935 310" fill="#fff" stroke="#1d1d2b" stroke-width="3.5" stroke-linejoin="round"/><rect x="909" y="306" width="26" height="5" fill="#fff"/>
+<text x="972.5" y="236" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="21" font-weight="700" fill="#1d1d2b" text-anchor="middle">I run on your machine, in between.</text>
+<text x="972.5" y="264" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="21" font-weight="700" fill="#1d1d2b" text-anchor="middle">Secrets, names and emails get a tag.</text>
+<text x="972.5" y="292" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="21" font-weight="700" fill="#1d1d2b" text-anchor="middle">The cloud only sees the tag.</text>
+<g transform="translate(707 475) scale(0.85)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -62 V-80"/><circle cx="0" cy="-87" r="8" fill="#ff6b6b"/><rect x="-46" y="-62" width="92" height="68" rx="16" fill="#7cc7ff"/><rect x="-34" y="-48" width="68" height="40" rx="10" fill="#fff"/><circle cx="-15" cy="-34" r="5" fill="#1d1d2b"/><circle cx="15" cy="-34" r="5" fill="#1d1d2b"/><g transform="translate(0 -20) scale(.7)"><path d="M-14 0 Q0 14 14 0" fill="none"/></g><rect x="-36" y="12" width="72" height="60" rx="12" fill="#7cc7ff"/><path d="M-36 26 L-60 44 M36 26 L60 44"/><path d="M-16 72 V90 M16 72 V90"/></g>
+<g transform="translate(922 450) scale(0.95)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-52 10 L-78 -8 M52 10 L78 -8"/><path d="M-18 74 V94 M18 74 V94"/><path d="M0 -70 Q34 -50 60 -52 Q64 40 0 84 Q-64 40 -60 -52 Q-34 -50 0 -70 Z" fill="#46c98b"/><path d="M0 -54 Q26 -38 46 -38 Q48 30 0 64 Z" fill="#6fe0aa" stroke="none"/><path d="M-44 -26 H44 V-6 Q22 6 0 -8 Q-22 6 -44 -6 Z" fill="#1d1d2b"/><circle cx="-20" cy="-15" r="6" fill="#fff" stroke="none"/><circle cx="20" cy="-15" r="6" fill="#fff" stroke="none"/><g transform="translate(0 18)"><path d="M-16 -2 H16 Q12 16 0 16 Q-12 16 -16 -2 Z" fill="#fff"/></g></g>
+<g transform="translate(1117 475) scale(0.78)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-70 34 Q-104 30 -96 -2 Q-90 -26 -62 -24 Q-54 -64 -10 -60 Q26 -72 44 -36 Q88 -40 94 -4 Q98 34 62 34 Z" fill="#e8ecff"/><circle cx="-18" cy="-14" r="5" fill="#1d1d2b"/><circle cx="18" cy="-14" r="5" fill="#1d1d2b"/><g transform="translate(0 6)"><path d="M-14 0 Q0 14 14 0" fill="none"/></g></g>
+<path d="M765 542 H854 M842 531 L860 542 L842 553" fill="none" stroke="#1d1d2b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M985 542 H1069 M1057 531 L1075 542 L1057 553" fill="none" stroke="#1d1d2b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="rotate(-5 698.32 378.5)"><rect x="653" y="358" width="90.64" height="41" fill="#fff" stroke="#1d1d2b" stroke-width="3"/>
+<text x="665" y="381" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="17" font-weight="700" fill="#1d1d2b">hunter2</text>
+</g>
+<g transform="rotate(4 1109.72 392.0)"><rect x="1035" y="372" width="149.44" height="40" fill="#d3f9d8" stroke="#1d1d2b" stroke-width="3"/>
+<text x="1047" y="394" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" font-weight="700" fill="#1d1d2b">&lt;SECRET_PVT_1&gt;</text>
+</g>
+<rect x="30" y="625" width="575" height="440" rx="10" fill="#e5efff" stroke="#1d1d2b" stroke-width="5"/>
+<rect x="30" y="625" width="575" height="440" rx="10" fill="url(#dots)"/>
+<rect x="22" y="615" width="368.8" height="48" fill="#ffd93b" stroke="#1d1d2b" stroke-width="4"/>
+<circle cx="50" cy="639" r="17" fill="#1d1d2b"/>
+<text x="50" y="647" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<text x="78" y="647" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="23" font-weight="700" fill="#1d1d2b" text-anchor="start">Step 1: save this file</text>
+<rect x="52" y="683" width="531" height="252" rx="8" fill="#22243a" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M52 713 V691 Q52 683 60 683 H575 Q583 683 583 691 V713 Z" fill="#4a4e78"/>
+<text x="66" y="704" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" font-weight="700" fill="#fff">privaite.yaml</text>
+<text x="66" y="741" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#c8f7a6" xml:space="preserve">gateway:</text>
+<text x="66" y="766" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#c8f7a6" xml:space="preserve">  enabled: true</text>
+<text x="66" y="791" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#c8f7a6" xml:space="preserve">  anthropic:</text>
+<text x="66" y="816" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#c8f7a6" xml:space="preserve">    base_url: &quot;https://api.anthropic.com/v1&quot;</text>
+<text x="66" y="841" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#c8f7a6" xml:space="preserve">  openai_responses:</text>
+<text x="66" y="866" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#c8f7a6" xml:space="preserve">    base_url: &quot;https://api.openai.com/v1&quot;</text>
+<text x="66" y="891" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#9aa0c8" xml:space="preserve">    # Codex with a ChatGPT login instead:</text>
+<text x="66" y="916" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#9aa0c8" xml:space="preserve">    # &quot;https://chatgpt.com/backend-api/codex&quot;</text>
+<g transform="translate(96 1005) scale(0.5)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-52 10 L-78 -8 M52 10 L78 -8"/><path d="M-18 74 V94 M18 74 V94"/><path d="M0 -70 Q34 -50 60 -52 Q64 40 0 84 Q-64 40 -60 -52 Q-34 -50 0 -70 Z" fill="#46c98b"/><path d="M0 -54 Q26 -38 46 -38 Q48 30 0 64 Z" fill="#6fe0aa" stroke="none"/><path d="M-44 -26 H44 V-6 Q22 6 0 -8 Q-22 6 -44 -6 Z" fill="#1d1d2b"/><circle cx="-20" cy="-15" r="6" fill="#fff" stroke="none"/><circle cx="20" cy="-15" r="6" fill="#fff" stroke="none"/><g transform="translate(0 18)"><path d="M-16 -2 H16 Q12 16 0 16 Q-12 16 -16 -2 Z" fill="#fff"/></g></g>
+<rect x="158" y="975" width="428" height="72" rx="20" fill="#fff" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M161 1000.0 L138 1003 L161 1022.0" fill="#fff" stroke="#1d1d2b" stroke-width="3.5" stroke-linejoin="round"/><rect x="159" y="1000.0" width="6" height="22" fill="#fff"/>
+<text x="372.0" y="1002" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="700" fill="#1d1d2b" text-anchor="middle">One file for all three agents. No keys</text>
+<text x="372.0" y="1027" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="700" fill="#1d1d2b" text-anchor="middle">in it: each agent sends its own login.</text>
+<rect x="635" y="625" width="575" height="440" rx="10" fill="#fff3bf" stroke="#1d1d2b" stroke-width="5"/>
+<rect x="635" y="625" width="575" height="440" rx="10" fill="url(#dots)"/>
+<rect x="627" y="615" width="288.4" height="48" fill="#ffd93b" stroke="#1d1d2b" stroke-width="4"/>
+<circle cx="655" cy="639" r="17" fill="#1d1d2b"/>
+<text x="655" y="647" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<text x="683" y="647" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="23" font-weight="700" fill="#1d1d2b" text-anchor="start">Step 2: start it</text>
+<rect x="657" y="683" width="531" height="190" rx="8" fill="#22243a" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M657 713 V691 Q657 683 665 683 H1180 Q1188 683 1188 691 V713 Z" fill="#4a4e78"/>
+<text x="671" y="704" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" font-weight="700" fill="#fff">Terminal, in the same folder (PowerShell: on one line)</text>
+<text x="671" y="739" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">docker run -d --name privaite \</text>
+<text x="671" y="762" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">  -p 127.0.0.1:8400:8400 \</text>
+<text x="671" y="785" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">  -v privaite-state:/state \</text>
+<text x="671" y="808" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">  -e PRIVAITE_API_KEYS=change-me \</text>
+<text x="671" y="831" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">  -v &quot;$PWD/privaite.yaml:/app/config/privaite.yaml:ro&quot; \</text>
+<text x="671" y="854" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">  ghcr.io/danielabelski/privaite:latest</text>
+<rect x="657" y="885" width="531" height="46" rx="8" fill="#22243a" stroke="#1d1d2b" stroke-width="3.5"/>
+<text x="671" y="912" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="17" fill="#c8f7a6" xml:space="preserve">curl http://localhost:8400/ready</text>
+<g transform="translate(701 1005) scale(0.5)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-52 10 L-78 -8 M52 10 L78 -8"/><path d="M-18 74 V94 M18 74 V94"/><path d="M0 -70 Q34 -50 60 -52 Q64 40 0 84 Q-64 40 -60 -52 Q-34 -50 0 -70 Z" fill="#46c98b"/><path d="M0 -54 Q26 -38 46 -38 Q48 30 0 64 Z" fill="#6fe0aa" stroke="none"/><path d="M-44 -26 H44 V-6 Q22 6 0 -8 Q-22 6 -44 -6 Z" fill="#1d1d2b"/><circle cx="-20" cy="-15" r="6" fill="#fff" stroke="none"/><circle cx="20" cy="-15" r="6" fill="#fff" stroke="none"/><g transform="translate(0 18)"><path d="M-16 -2 H16 Q12 16 0 16 Q-12 16 -16 -2 Z" fill="#fff"/></g></g>
+<rect x="763" y="975" width="428" height="72" rx="20" fill="#fff" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M766 1000.0 L743 1003 L766 1022.0" fill="#fff" stroke="#1d1d2b" stroke-width="3.5" stroke-linejoin="round"/><rect x="764" y="1000.0" width="6" height="22" fill="#fff"/>
+<text x="977.0" y="1002" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="700" fill="#1d1d2b" text-anchor="middle">Ready when this answers. No GPU needed,</text>
+<text x="977.0" y="1027" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="700" fill="#1d1d2b" text-anchor="middle">about 1.5 GB of memory.</text>
+<rect x="30" y="1100" width="575" height="440" rx="10" fill="#ffe8d6" stroke="#1d1d2b" stroke-width="5"/>
+<rect x="30" y="1100" width="575" height="440" rx="10" fill="url(#dots)"/>
+<rect x="22" y="1090" width="328.6" height="48" fill="#ffd93b" stroke="#1d1d2b" stroke-width="4"/>
+<circle cx="50" cy="1114" r="17" fill="#1d1d2b"/>
+<text x="50" y="1122" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<text x="78" y="1122" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="23" font-weight="700" fill="#1d1d2b" text-anchor="start">Step 3: Claude Code</text>
+<rect x="52" y="1158" width="531" height="77" rx="8" fill="#22243a" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M52 1188 V1166 Q52 1158 60 1158 H575 Q583 1158 583 1166 V1188 Z" fill="#4a4e78"/>
+<text x="66" y="1179" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" font-weight="700" fill="#fff">macOS, Linux</text>
+<text x="66" y="1216" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#c8f7a6" xml:space="preserve">ANTHROPIC_BASE_URL=http://localhost:8400 claude</text>
+<rect x="52" y="1247" width="531" height="102" rx="8" fill="#22243a" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M52 1277 V1255 Q52 1247 60 1247 H575 Q583 1247 583 1255 V1277 Z" fill="#4a4e78"/>
+<text x="66" y="1268" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" font-weight="700" fill="#fff">Windows PowerShell</text>
+<text x="66" y="1305" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#c8f7a6" xml:space="preserve">$env:ANTHROPIC_BASE_URL=&quot;http://localhost:8400&quot;</text>
+<text x="66" y="1330" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="18" fill="#c8f7a6" xml:space="preserve">claude</text>
+<g transform="translate(110 1445) scale(0.8)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -62 V-80"/><circle cx="0" cy="-87" r="8" fill="#ff6b6b"/><rect x="-46" y="-62" width="92" height="68" rx="16" fill="#ffb27a"/><rect x="-34" y="-48" width="68" height="40" rx="10" fill="#fff"/><circle cx="-15" cy="-34" r="5" fill="#1d1d2b"/><circle cx="15" cy="-34" r="5" fill="#1d1d2b"/><g transform="translate(0 -20) scale(.7)"><path d="M-16 -2 H16 Q12 16 0 16 Q-12 16 -16 -2 Z" fill="#fff"/></g><rect x="-36" y="12" width="72" height="60" rx="12" fill="#ffb27a"/><path d="M-36 26 L-60 44 M36 26 L60 44"/><path d="M-16 72 V90 M16 72 V90"/></g>
+<rect x="195" y="1400" width="385" height="74" rx="20" fill="#fff" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M198 1426.0 L156 1426 L198 1448.0" fill="#fff" stroke="#1d1d2b" stroke-width="3.5" stroke-linejoin="round"/><rect x="196" y="1426.0" width="6" height="22" fill="#fff"/>
+<text x="387.5" y="1428" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="19" font-weight="700" fill="#1d1d2b" text-anchor="middle">That is all. I keep my own login,</text>
+<text x="387.5" y="1454" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="19" font-weight="700" fill="#1d1d2b" text-anchor="middle">subscription or API key.</text>
+<rect x="635" y="1100" width="575" height="440" rx="10" fill="#e6fcf5" stroke="#1d1d2b" stroke-width="5"/>
+<rect x="635" y="1100" width="575" height="440" rx="10" fill="url(#dots)"/>
+<rect x="627" y="1090" width="342.0" height="48" fill="#ffd93b" stroke="#1d1d2b" stroke-width="4"/>
+<circle cx="655" cy="1114" r="17" fill="#1d1d2b"/>
+<text x="655" y="1122" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<text x="683" y="1122" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="23" font-weight="700" fill="#1d1d2b" text-anchor="start">Step 3: Codex (beta)</text>
+<rect x="657" y="1158" width="531" height="259" rx="8" fill="#22243a" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M657 1188 V1166 Q657 1158 665 1158 H1180 Q1188 1158 1188 1166 V1188 Z" fill="#4a4e78"/>
+<text x="671" y="1179" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" font-weight="700" fill="#fff">~/.codex/config.toml</text>
+<text x="671" y="1214" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">model_provider = &quot;privaite&quot;</text>
+<text x="671" y="1237" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve"></text>
+<text x="671" y="1260" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">[model_providers.privaite]</text>
+<text x="671" y="1283" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">name = &quot;PrivAiTe&quot;</text>
+<text x="671" y="1306" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">base_url = &quot;http://localhost:8400/v1&quot;</text>
+<text x="671" y="1329" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">wire_api = &quot;responses&quot;</text>
+<text x="671" y="1352" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">env_key = &quot;OPENAI_API_KEY&quot;</text>
+<text x="671" y="1375" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#9aa0c8" xml:space="preserve"># ChatGPT login: replace env_key with</text>
+<text x="671" y="1398" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#9aa0c8" xml:space="preserve"># requires_openai_auth = true</text>
+<g transform="translate(703 1486) scale(0.5)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -62 V-80"/><circle cx="0" cy="-87" r="8" fill="#ff6b6b"/><rect x="-46" y="-62" width="92" height="68" rx="16" fill="#a5f0d0"/><rect x="-34" y="-48" width="68" height="40" rx="10" fill="#fff"/><circle cx="-15" cy="-34" r="5" fill="#1d1d2b"/><circle cx="15" cy="-34" r="5" fill="#1d1d2b"/><g transform="translate(0 -20) scale(.7)"><path d="M-14 0 Q0 14 14 0" fill="none"/></g><rect x="-36" y="12" width="72" height="60" rx="12" fill="#a5f0d0"/><path d="M-36 26 L-60 44 M36 26 L60 44"/><path d="M-16 72 V90 M16 72 V90"/></g>
+<rect x="763" y="1450" width="428" height="72" rx="20" fill="#fff" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M766 1475.0 L734 1474 L766 1497.0" fill="#fff" stroke="#1d1d2b" stroke-width="3.5" stroke-linejoin="round"/><rect x="764" y="1475.0" width="6" height="22" fill="#fff"/>
+<text x="977.0" y="1477" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="700" fill="#1d1d2b" text-anchor="middle">ChatGPT login? Then also switch</text>
+<text x="977.0" y="1502" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="700" fill="#1d1d2b" text-anchor="middle">the openai_responses URL in step 1.</text>
+<rect x="30" y="1575" width="575" height="440" rx="10" fill="#f3e8ff" stroke="#1d1d2b" stroke-width="5"/>
+<rect x="30" y="1575" width="575" height="440" rx="10" fill="url(#dots)"/>
+<rect x="22" y="1565" width="288.4" height="48" fill="#ffd93b" stroke="#1d1d2b" stroke-width="4"/>
+<circle cx="50" cy="1589" r="17" fill="#1d1d2b"/>
+<text x="50" y="1597" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<text x="78" y="1597" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="23" font-weight="700" fill="#1d1d2b" text-anchor="start">Step 3: OpenCode</text>
+<rect x="52" y="1633" width="531" height="259" rx="8" fill="#22243a" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M52 1663 V1641 Q52 1633 60 1633 H575 Q583 1633 583 1641 V1663 Z" fill="#4a4e78"/>
+<text x="66" y="1654" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" font-weight="700" fill="#fff">~/.config/opencode/opencode.json</text>
+<text x="66" y="1689" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">{</text>
+<text x="66" y="1712" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">  &quot;$schema&quot;: &quot;https://opencode.ai/config.json&quot;,</text>
+<text x="66" y="1735" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">  &quot;provider&quot;: {</text>
+<text x="66" y="1758" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">    &quot;anthropic&quot;: { &quot;options&quot;: {</text>
+<text x="66" y="1781" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">      &quot;baseURL&quot;: &quot;http://localhost:8400/v1&quot; } },</text>
+<text x="66" y="1804" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">    &quot;openai&quot;: { &quot;options&quot;: {</text>
+<text x="66" y="1827" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">      &quot;baseURL&quot;: &quot;http://localhost:8400/v1&quot; } }</text>
+<text x="66" y="1850" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">  }</text>
+<text x="66" y="1873" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">}</text>
+<g transform="translate(98 1961) scale(0.5)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -62 V-80"/><circle cx="0" cy="-87" r="8" fill="#ff6b6b"/><rect x="-46" y="-62" width="92" height="68" rx="16" fill="#d0b3ff"/><rect x="-34" y="-48" width="68" height="40" rx="10" fill="#fff"/><circle cx="-15" cy="-34" r="5" fill="#1d1d2b"/><circle cx="15" cy="-34" r="5" fill="#1d1d2b"/><g transform="translate(0 -20) scale(.7)"><path d="M-14 0 Q0 14 14 0" fill="none"/></g><rect x="-36" y="12" width="72" height="60" rx="12" fill="#d0b3ff"/><path d="M-36 26 L-60 44 M36 26 L60 44"/><path d="M-16 72 V90 M16 72 V90"/></g>
+<rect x="158" y="1925" width="428" height="72" rx="20" fill="#fff" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M161 1950.0 L129 1949 L161 1972.0" fill="#fff" stroke="#1d1d2b" stroke-width="3.5" stroke-linejoin="round"/><rect x="159" y="1950.0" width="6" height="22" fill="#fff"/>
+<text x="372.0" y="1952" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="700" fill="#1d1d2b" text-anchor="middle">Use API keys. Only these two providers</text>
+<text x="372.0" y="1977" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="700" fill="#1d1d2b" text-anchor="middle">go through PrivAiTe, others do not.</text>
+<rect x="635" y="1575" width="575" height="440" rx="10" fill="#e3fafc" stroke="#1d1d2b" stroke-width="5"/>
+<rect x="635" y="1575" width="575" height="440" rx="10" fill="url(#dots)"/>
+<rect x="627" y="1565" width="355.40000000000003" height="48" fill="#ffd93b" stroke="#1d1d2b" stroke-width="4"/>
+<circle cx="655" cy="1589" r="17" fill="#1d1d2b"/>
+<text x="655" y="1597" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">8</text>
+<text x="683" y="1597" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="23" font-weight="700" fill="#1d1d2b" text-anchor="start">Step 4: work as usual</text>
+<g transform="translate(707 1693) scale(0.62)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-52 92 Q-54 20 0 20 Q54 20 52 92 Z" fill="#ff9f5a"/><path d="M-14 22 L0 42 L14 22" fill="#fff"/><circle cx="0" cy="-20" r="40" fill="#ffd9b8"/><path d="M-42 -22 Q-46 -66 0 -66 Q46 -66 42 -22 Q30 -44 6 -42 Q-24 -40 -42 -22 Z" fill="#5b3a29"/><circle cx="-14" cy="-16" r="5" fill="#1d1d2b"/><circle cx="14" cy="-16" r="5" fill="#1d1d2b"/><g transform="translate(0 2)"><path d="M-14 0 Q0 14 14 0" fill="none"/></g></g>
+<rect x="775" y="1647" width="300" height="50" rx="20" fill="#fff" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M778 1661.0 L741 1679 L778 1683.0" fill="#fff" stroke="#1d1d2b" stroke-width="3.5" stroke-linejoin="round"/><rect x="776" y="1661.0" width="6" height="22" fill="#fff"/>
+<text x="925.0" y="1677" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="21" font-weight="700" fill="#1d1d2b" text-anchor="middle">Why does the login fail?</text>
+<g transform="translate(707 1885) scale(0.7)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -62 V-80"/><circle cx="0" cy="-87" r="8" fill="#ff6b6b"/><rect x="-46" y="-62" width="92" height="68" rx="16" fill="#7cc7ff"/><rect x="-34" y="-48" width="68" height="40" rx="10" fill="#fff"/><circle cx="-15" cy="-34" r="5" fill="#1d1d2b"/><circle cx="15" cy="-34" r="5" fill="#1d1d2b"/><g transform="translate(0 -20) scale(.7)"><path d="M-14 0 Q0 14 14 0" fill="none"/></g><rect x="-36" y="12" width="72" height="60" rx="12" fill="#7cc7ff"/><path d="M-36 26 L-60 44 M36 26 L60 44"/><path d="M-16 72 V90 M16 72 V90"/></g>
+<g transform="translate(922 1880) scale(0.75)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-52 10 L-78 -8 M52 10 L78 -8"/><path d="M-18 74 V94 M18 74 V94"/><path d="M0 -70 Q34 -50 60 -52 Q64 40 0 84 Q-64 40 -60 -52 Q-34 -50 0 -70 Z" fill="#46c98b"/><path d="M0 -54 Q26 -38 46 -38 Q48 30 0 64 Z" fill="#6fe0aa" stroke="none"/><path d="M-44 -26 H44 V-6 Q22 6 0 -8 Q-22 6 -44 -6 Z" fill="#1d1d2b"/><circle cx="-20" cy="-15" r="6" fill="#fff" stroke="none"/><circle cx="20" cy="-15" r="6" fill="#fff" stroke="none"/><g transform="translate(0 18)"><path d="M-16 -2 H16 Q12 16 0 16 Q-12 16 -16 -2 Z" fill="#fff"/></g></g>
+<g transform="translate(1127 1895) scale(0.68)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-70 34 Q-104 30 -96 -2 Q-90 -26 -62 -24 Q-54 -64 -10 -60 Q26 -72 44 -36 Q88 -40 94 -4 Q98 34 62 34 Z" fill="#e8ecff"/><circle cx="-18" cy="-14" r="5" fill="#1d1d2b"/><circle cx="18" cy="-14" r="5" fill="#1d1d2b"/><g transform="translate(0 6)"><path d="M-14 0 Q0 14 14 0" fill="none"/></g></g>
+<path d="M763 1837 H849 M837 1826 L855 1837 L837 1848" fill="none" stroke="#1d1d2b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M985 1837 H1054 M1042 1826 L1060 1837 L1042 1848" fill="none" stroke="#1d1d2b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1055 1920 H986 M998 1909 L980 1920 L998 1931" fill="none" stroke="#2b8a3e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M865 1920 H769 M781 1909 L763 1920 L781 1931" fill="none" stroke="#2b8a3e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="rotate(-3 821.48 1799.0)"><rect x="735" y="1780" width="172.96" height="38" fill="#fff" stroke="#1d1d2b" stroke-width="3"/>
+<text x="747" y="1800" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="14" font-weight="700" fill="#1d1d2b">DB_PASSWORD=hunter2</text>
+</g>
+<g transform="rotate(3 1046.88 1794.0)"><rect x="980" y="1765" width="133.76" height="58" fill="#d3f9d8" stroke="#1d1d2b" stroke-width="3"/>
+<text x="992" y="1785" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="14" font-weight="700" fill="#1d1d2b">DB_PASSWORD=</text>
+<text x="992" y="1805" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="14" font-weight="700" fill="#1d1d2b">&lt;SECRET_PVT_1&gt;</text>
+</g>
+<text x="922" y="1993" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="20" font-weight="700" fill="#1d1d2b" text-anchor="middle">The answer comes back with the real value in place.</text>
+<rect x="30" y="2050" width="1180" height="400" rx="10" fill="#fff" stroke="#1d1d2b" stroke-width="5"/>
+<rect x="30" y="2050" width="1180" height="400" rx="10" fill="url(#dots)"/>
+<rect x="22" y="2040" width="328.6" height="48" fill="#ffd93b" stroke="#1d1d2b" stroke-width="4"/>
+<circle cx="50" cy="2064" r="17" fill="#1d1d2b"/>
+<text x="50" y="2072" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">9</text>
+<text x="78" y="2072" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="23" font-weight="700" fill="#1d1d2b" text-anchor="start">Before you trust me</text>
+<g transform="translate(160 2265) scale(1.35)" stroke="#1d1d2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M-52 10 L-78 -8 M52 10 L78 -8"/><path d="M-18 74 V94 M18 74 V94"/><path d="M0 -70 Q34 -50 60 -52 Q64 40 0 84 Q-64 40 -60 -52 Q-34 -50 0 -70 Z" fill="#46c98b"/><path d="M0 -54 Q26 -38 46 -38 Q48 30 0 64 Z" fill="#6fe0aa" stroke="none"/><path d="M-44 -26 H44 V-6 Q22 6 0 -8 Q-22 6 -44 -6 Z" fill="#1d1d2b"/><circle cx="-20" cy="-15" r="6" fill="#fff" stroke="none"/><circle cx="20" cy="-15" r="6" fill="#fff" stroke="none"/><g transform="translate(0 18)"><path d="M-14 0 Q0 14 14 0" fill="none"/></g></g>
+<rect x="280" y="2108" width="330" height="53" rx="20" fill="#fff" stroke="#1d1d2b" stroke-width="3.5"/>
+<path d="M283 2123.5 L235 2200 L283 2145.5" fill="#fff" stroke="#1d1d2b" stroke-width="3.5" stroke-linejoin="round"/><rect x="281" y="2123.5" width="6" height="22" fill="#fff"/>
+<text x="445.0" y="2141" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="24" font-weight="700" fill="#1d1d2b" text-anchor="middle">I am fast, not perfect.</text>
+<path d="M302 2189 l8 9 l15 -19" fill="none" stroke="#2b8a3e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="340" y="2195" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#1d1d2b" text-anchor="start">New names can slip through once.</text>
+<text x="340" y="2218" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="400" fill="#1d1d2b" text-anchor="start">I study each request afterwards and mask most of them from the next one on.</text>
+<path d="M302 2243 l8 9 l15 -19" fill="none" stroke="#2b8a3e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="340" y="2249" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#1d1d2b" text-anchor="start">Card numbers and CVV stay ***.</text>
+<text x="340" y="2272" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="400" fill="#1d1d2b" text-anchor="start">They are not restored: a file the agent rewrites gets the stars too.</text>
+<path d="M302 2297 l8 9 l15 -19" fill="none" stroke="#2b8a3e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="340" y="2303" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#1d1d2b" text-anchor="start">Keep the port on localhost.</text>
+<text x="340" y="2326" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="400" fill="#1d1d2b" text-anchor="start">The agent routes need no PrivAiTe key.</text>
+<path d="M302 2351 l8 9 l15 -19" fill="none" stroke="#2b8a3e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="340" y="2357" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="22" font-weight="700" fill="#1d1d2b" text-anchor="start">Keep the privaite-state volume.</text>
+<text x="340" y="2380" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="400" fill="#1d1d2b" text-anchor="start">It holds the key and everything I have learned.</text>
+<rect x="280" y="2394" width="760" height="45" rx="8" fill="#22243a" stroke="#1d1d2b" stroke-width="3.5"/>
+<text x="294" y="2420" font-family="Consolas,Menlo,'DejaVu Sans Mono',monospace" font-size="16" fill="#c8f7a6" xml:space="preserve">docker run --rm ghcr.io/danielabelski/privaite:latest python -m privaite verify</text>
+<text x="1055" y="2410" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="700" fill="#1d1d2b" text-anchor="start">See it work,</text>
+<text x="1055" y="2432" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="700" fill="#1d1d2b" text-anchor="start">no API key.</text>
+<text x="620.0" y="2506" font-family="'Comic Sans MS','Comic Neue','Chalkboard SE',cursive" font-size="18" font-weight="400" fill="#1d1d2b" text-anchor="middle">github.com/danielabelski/PrivAiTe</text>
+</svg>
