@@ -65,11 +65,9 @@ class LearnerProcess:
             self._port = sock.getsockname()[1]
         # Its own process group: Ctrl+C reaches the proxy first, which then
         # stops the learner instead of racing it.
-        group: dict[str, Any] = (
-            {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
-            if sys.platform == "win32"
-            else {"start_new_session": True}
-        )
+        group: dict[str, Any] = {"start_new_session": True}
+        if sys.platform == "win32":
+            group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
         self._process = subprocess.Popen(
             [
                 *(sys.executable, "-m", "privaite.pii.learning_service"),
