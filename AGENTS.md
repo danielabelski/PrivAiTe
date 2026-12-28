@@ -241,6 +241,9 @@ carries any payload other than fully-held-back content.
 - Release (this fork): no PyPI package. A push to `main` builds, smoke-tests and
   publishes `ghcr.io/<owner>/privaite:main` and `:sha-<commit>`
   (`docker-publish.yml`); a GitHub release adds the semver tags, arm64 included.
+  Every tag exists twice: plain, the default preset only (last Dockerfile stage), and
+  with `-full`, the spaCy and Privacy Filter models too (`--target full`). Nothing
+  the default preset needs may move into the `full` stage.
 - **Push only to our fork, never to the original upstream.** `fork`
   (`danielabelski/PrivAiTe`) is the only push target; `origin`
   (`crp4222/PrivAiTe`) is the original project and is fetch-only for us. Our code

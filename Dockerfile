@@ -1,7 +1,7 @@
 # Digest-pinned base image, refreshed by hand at every release (Debian security
 # fixes): docker buildx imagetools inspect python:3.13-slim, then move the date.
 # Base image checked on 2026-12-28
-FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential curl \
@@ -21,13 +21,6 @@ COPY pyproject.toml .
 COPY privaite/ privaite/
 RUN pip install --no-cache-dir .
 
-RUN python -m spacy download en_core_web_lg && \
-    python -m spacy download ru_core_news_md && \
-    python -m spacy download fr_core_news_md && \
-    python -m spacy download de_core_news_md && \
-    python -m spacy download es_core_news_md && \
-    python -m spacy download pt_core_news_md
-
 # Run as a non-root user. Created BEFORE the model prefetch below so the Hugging
 # Face cache is written into a directory that user owns; otherwise the container
 # would re-download the model on every start.
@@ -37,18 +30,9 @@ ENV HF_HOME=/home/privaite/.cache/huggingface \
     PRIVAITE_STATE_DIR=/state
 USER privaite
 
-# Pre-download the default ONNX Privacy Filter model and tokenizer so the
-# container starts fast and works offline from the first request.
-# --build-arg ONNX_VARIANT=q4f16 bakes the other variant instead; the mounted
-# config then needs the same pii.detectors.onnx.onnx_variant, or the first
-# start downloads the default one.
-ARG ONNX_VARIANT=""
-RUN python -c "import os; from privaite.config.schema import OnnxDetectorConfig; from privaite.pii.detector_onnx import download_onnx_model; config = OnnxDetectorConfig(); download_onnx_model(repo_id=config.model_name, variant=os.environ.get('ONNX_VARIANT') or config.onnx_variant, revision=config.revision)" && \
-    python -c "from privaite.config.schema import OnnxDetectorConfig; from transformers import AutoTokenizer; config = OnnxDetectorConfig(); AutoTokenizer.from_pretrained(config.model_name, revision=config.revision, trust_remote_code=config.trust_remote_code)"
-
 # The MiniLM model of preset: adaptive (the default), about 120 MB, with its
 # license files. --build-arg MINILM=onnx bakes the fp32 export instead, for
-# preset: minilm; --build-arg MINILM= leaves the model out.
+# preset: minilm (with --target full); --build-arg MINILM= leaves the model out.
 ARG MINILM="onnx_int8"
 RUN if [ -n "$MINILM" ]; then \
       python -c "import os; from privaite.config.schema import MiniLMDetectorConfig; from privaite.pii.detector_minilm import BACKEND_FILES, download_minilm_files; config = MiniLMDetectorConfig(); download_minilm_files(config.model_name, ('config.json', 'LICENSE', 'NOTICE') + BACKEND_FILES[os.environ['MINILM']], revision=config.revision)" && \
@@ -74,3 +58,27 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=180s --retries=3 \
 # OPENAI_API_KEY=... just works); otherwise the local Ollama example config, so
 # the image still boots out of the box.
 CMD ["sh", "-c", "if [ -f /app/config/privaite.yaml ]; then CFG=/app/config/privaite.yaml; elif [ -n \"$OPENAI_API_KEY\" ]; then CFG=/app/config/privaite.openai.yaml; else CFG=/app/config/privaite.example.yaml; fi; exec python -m privaite --config \"$CFG\""]
+
+# The models of the other presets (onnx, light, minilm): --target full, published
+# with the -full tag suffix.
+FROM slim AS full
+USER root
+RUN python -m spacy download en_core_web_lg && \
+    python -m spacy download ru_core_news_md && \
+    python -m spacy download fr_core_news_md && \
+    python -m spacy download de_core_news_md && \
+    python -m spacy download es_core_news_md && \
+    python -m spacy download pt_core_news_md
+USER privaite
+
+# Pre-download the default ONNX Privacy Filter model and tokenizer so the
+# container starts fast and works offline from the first request.
+# --build-arg ONNX_VARIANT=q4f16 bakes the other variant instead; the mounted
+# config then needs the same pii.detectors.onnx.onnx_variant, or the first
+# start downloads the default one.
+ARG ONNX_VARIANT=""
+RUN python -c "import os; from privaite.config.schema import OnnxDetectorConfig; from privaite.pii.detector_onnx import download_onnx_model; config = OnnxDetectorConfig(); download_onnx_model(repo_id=config.model_name, variant=os.environ.get('ONNX_VARIANT') or config.onnx_variant, revision=config.revision)" && \
+    python -c "from privaite.config.schema import OnnxDetectorConfig; from transformers import AutoTokenizer; config = OnnxDetectorConfig(); AutoTokenizer.from_pretrained(config.model_name, revision=config.revision, trust_remote_code=config.trust_remote_code)"
+
+# A build without --target gets the slim image.
+FROM slim

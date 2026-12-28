@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.1] - 2026-12-28
+
+### Changed
+- The Docker image contains the default `adaptive` preset only and takes about 1.5 GB on
+  disk instead of 4. The same tags with `-full` (`latest-full`, `0.10.1-full`) keep every
+  model. **`preset: onnx` and `preset: light` need a `-full` image now**: from the
+  default one they refuse to start and the error names the tag. Nothing changes for pip.
+
 ## [0.10.0] - 2026-12-28
 
 ### Added

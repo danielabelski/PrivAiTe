@@ -53,12 +53,12 @@ All of it is on without any setting: the first start creates the key, the databa
 
 **Do not mix the two projects.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` on Docker Hub and the Open WebUI hub listing are the original, without these changes. The fork is not on PyPI or Docker Hub. Its versions are its own from 0.9.0 on, so the same number in both projects does not mean the same code. Report problems with the fork in [its issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Image tags:** `0.10.0` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only.
+**Image tags:** `0.10.1` and `latest` are releases for amd64 and arm64; `main` is the newest commit, amd64 only. They contain the default two-path scheme. The same tags with `-full` (`0.10.1-full`, `latest-full`) also contain the models of `onnx` and `light`: those two presets start only from a `-full` image.
 
 ## See it work in one command, no API key
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.10.0 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.10.1 python -m privaite verify
 ```
 
 ```text
@@ -70,21 +70,21 @@ docker run --rm ghcr.io/danielabelski/privaite:0.10.0 python -m privaite verify
 RESULT: PASSED, every planted value was replaced before the request left.
 ```
 
-It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request straight to it and then through PrivAiTe, and prints what each request body contained: every planted value shows `LEAK` when sent directly and `clean` through the proxy. About 30 seconds on a laptop CPU once the image is pulled (it carries the detection models and takes about 4 GB on disk). It checks the learning too: a name that no rule and no dictionary knows must be masked once the model has learned it. With pip, `privaite verify` does the same after the install below; its first run downloads the model (about 120 MB). It exits non-zero if a value leaks: [docs/verify.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/verify.md).
+It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request straight to it and then through PrivAiTe, and prints what each request body contained: every planted value shows `LEAK` when sent directly and `clean` through the proxy. About 30 seconds on a laptop CPU once the image is pulled (about 1.5 GB on disk, the detection model included). It checks the learning too: a name that no rule and no dictionary knows must be masked once the model has learned it. With pip, `privaite verify` does the same after the install below; its first run downloads the model (about 120 MB). It exits non-zero if a value leaks: [docs/verify.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/verify.md).
 
 ## Quick start
 
 **Docker:** the detection model is baked in, so it runs offline. `PRIVAITE_API_KEYS` is the key your client sends to PrivAiTe (pick any value); `OPENAI_API_KEY` is your real provider key, which stays in the container.
 ```bash
-docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.10.0
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.10.1
 ```
 
 The container is ready when `http://localhost:8400/ready` answers 200. The `privaite-state` volume holds the key and everything learned, so both survive an upgrade of the container. It needs about 1.5 GB of memory.
 
 **pip** (Python 3.11 to 3.13): the same proxy with the same shipped config, which forwards any model name to OpenAI.
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.0.tar.gz"
-curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.10.0/config/privaite.openai.yaml
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz"
+curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.10.1/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
@@ -106,7 +106,7 @@ gateway:
 
 Start it on localhost only, then run `ANTHROPIC_BASE_URL=http://localhost:8400 claude` (PowerShell: `$env:ANTHROPIC_BASE_URL="http://localhost:8400"; claude`):
 ```bash
-docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.10.0
+docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.10.1
 ```
 
 Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). In wire-level captures of real sessions on a repository with 24 planted values, Claude Code sent 24 of 24 to its provider and Codex 20 of 24 when run directly. Through the gateway with the `onnx` preset, none reached it on the small fixture and 2 of 24 did on a larger session; the default `adaptive` preset was not measured there: [the measurement](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
@@ -158,7 +158,7 @@ For GDPR or HIPAA, treat this as pseudonymization plus transfer minimization; yo
 
 ## Docs
 
-- **Presets:** `adaptive` is the default. `onnx` checks every request with a large model before it leaves: it finds more at the first mention, but it is slower, needs about 4 GB of memory and learns nothing; with pip, run `python -m privaite download-models` before its first start. `light` is rules and spaCy only, without a model. `minilm` and `ultrafast` move PrivAiTe's own model to the synchronous path: it checks every request before it leaves, `ultrafast` on the Apple Neural Engine for agent CLIs on a Mac. [Presets](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
+- **Presets:** `adaptive` is the default. `onnx` checks every request with a large model before it leaves: it finds more at the first mention, but it is slower, needs about 4 GB of memory and learns nothing; in Docker use a `-full` image, with pip run `python -m privaite download-models` before its first start. `light` is rules and spaCy only, without a model; it needs the same preparation. `minilm` and `ultrafast` move PrivAiTe's own model to the synchronous path: it checks every request before it leaves, `ultrafast` on the Apple Neural Engine for agent CLIs on a Mac. [Presets](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
 - **Your own types and hard blocks:** regex `custom_patterns`, an `allow_list` for strings that only look like PII, a per-type fate, and `block_entities` for what must never leave. [Your policy, your types](https://github.com/danielabelski/PrivAiTe/blob/main/docs/policy.md)
 - **What is scanned and what is not:** the exact request fields. [API reference](https://github.com/danielabelski/PrivAiTe/blob/main/docs/api.md#what-gets-anonymized)
 - **Everything else:** [detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md), [configuration](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md), [redacting PII before an LLM call](https://github.com/danielabelski/PrivAiTe/blob/main/docs/redact-pii-before-llm.md), [changelog](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md). To develop: clone, `pip install -e ".[dev]"`, `python -m privaite download-models`, then `python -m pytest tests/`.

@@ -11,7 +11,7 @@ text.
    `requirements` line points at the release archive of the fork, so Open WebUI
    installs it automatically. You can also install it into the Open WebUI
    environment yourself, which is the recommended path (see the first-run memory
-   note below): `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.0.tar.gz"`.
+   note below): `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz"`.
    A plain `pip install privaite` and the filter on the Open WebUI hub are the
    original project, not this fork.
 2. In Open WebUI: Admin Panel, Functions, "+", paste the contents of
@@ -77,7 +77,7 @@ older one the filter refuses the request rather than silently forwarding the PII
 
   ```dockerfile
   FROM ghcr.io/open-webui/open-webui:main
-  RUN pip install --no-cache-dir "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.0.tar.gz" && \
+  RUN pip install --no-cache-dir "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz" && \
       python -m spacy download en_core_web_lg
   ```
 

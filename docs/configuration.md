@@ -150,8 +150,13 @@ docker run -d -p 8400:8400 \
   -v privaite-state:/state \
   -e PRIVAITE_API_KEYS=change-me \
   -v $PWD/privaite.yaml:/app/config/privaite.yaml:ro \
-  ghcr.io/danielabelski/privaite:0.10.0
+  ghcr.io/danielabelski/privaite:0.10.1
 ```
+
+The image contains the default `adaptive` preset only. For `preset: onnx` or
+`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.10.1-full`), about
+4 GB on disk: from the default image they refuse to start and name the missing
+spaCy models. To build it yourself: `docker build --target full .`
 
 A minimal `privaite.yaml`:
 
@@ -836,8 +841,8 @@ Only the configured variant is downloaded: about 917 MB for `q4`, 809 MB for
 already in the cache. A host with no network access has to do one or the other
 before upgrading: fetch `q4` into its Hugging Face cache, or pin `q4f16`.
 Without either, the proxy refuses to start rather than run without its
-detector. The Docker image bakes the default. To bake the other one,
-build with `--build-arg ONNX_VARIANT=q4f16` and set the same `onnx_variant` in
+detector. The `-full` Docker image bakes the default. To bake the other one,
+build with `--target full --build-arg ONNX_VARIANT=q4f16` and set the same `onnx_variant` in
 the mounted config, otherwise the first start downloads the default.
 
 ## PrivAiTe MiniLM model
@@ -1047,8 +1052,9 @@ The only request PrivAiTe makes on your behalf is the one to your provider.
 Two downloads happen once, on a first run outside Docker: the detection model
 from the Hugging Face Hub (about 120 MB under `adaptive`, 900 MB under `onnx`,
 490 MB under `minilm` and 250 MB under `ultrafast`) and any missing spaCy language model. The Docker image
-carries the models of `adaptive` and `onnx` and the spaCy models; `minilm` needs an
-image built with `--build-arg MINILM=onnx`, or `backend: onnx_int8`.
+carries the model of `adaptive`; the `-full` image also carries the `onnx` model and
+the spaCy models. `minilm` needs an image built with
+`--target full --build-arg MINILM=onnx`, or a `-full` image with `backend: onnx_int8`.
 
 Several dependencies contact a third party on their own, and since 0.7.2
 PrivAiTe turns each of them off (on an earlier version, export the variables

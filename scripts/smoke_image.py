@@ -58,7 +58,11 @@ def _config(api_base: str, port: int) -> str:
                     },
                 }
             ],
-            "pii": {"enabled": True, "preset": "light"},
+            "pii": {
+                "enabled": True,
+                "preset": "light",
+                "detectors": {"presidio": {"nlp_engine": "blank"}},
+            },
         }
     )
 

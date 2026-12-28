@@ -42,6 +42,22 @@ jobs:
             type=ref,event=branch
             type=sha
 
+      # The same tags with -full: every preset's models are in the image.
+      - name: Docker metadata, full image
+        id: meta-full
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          flavor: |
+            suffix=-full,onlatest=true
+          images: |
+            ghcr.io/${{ github.repository_owner }}/privaite
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ github.event_name == 'release' }}
+            type=ref,event=branch
+            type=sha
+
       # The unit tests replace litellm or the router, so a dependency the image
       # resolves can break the request path with every test green: the 0.7.3 to
       # 0.8.2 images failed every request with tools (#45). Nothing is pushed
@@ -55,14 +71,26 @@ jobs:
           tags: privaite:smoke
           cache-from: type=gha
 
+      - name: Build the full amd64 image for the smoke test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: full
+          platforms: linux/amd64
+          load: true
+          tags: privaite:smoke-full
+          cache-from: type=gha
+
       - name: Smoke test the image
         run: docker run --rm -i --entrypoint python privaite:smoke - < scripts/smoke_image.py
 
       - name: Run the README check with the default preset, background learning included
         run: docker run --rm --network none privaite:smoke python -m privaite verify
 
-      - name: Run the same check with the onnx preset
-        run: docker run --rm --network none privaite:smoke python -m privaite verify --preset onnx
+      - name: Run the same check with the other presets on the full image
+        run: |
+          docker run --rm --network none privaite:smoke-full python -m privaite verify --preset onnx
+          docker run --rm --network none privaite:smoke-full python -m privaite verify --preset light
 
       # What a first `docker run` does: an empty volume, no network, nothing prepared.
       - name: First start creates the key and the database, a restart keeps them
@@ -86,5 +114,16 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+
+      - name: Build and push the full image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: full
+          platforms: ${{ github.event_name == 'release' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
+          push: true
+          tags: ${{ steps.meta-full.outputs.tags }}
+          labels: ${{ steps.meta-full.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

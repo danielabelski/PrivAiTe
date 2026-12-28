@@ -41,7 +41,7 @@ Detection runs locally and is best-effort, not a guarantee: the
 ## See it work in one command, no API key
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.10.0 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.10.1 python -m privaite verify
 ```
 
 It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request
@@ -148,11 +148,11 @@ The benchmark is public and reproducible. Run it yourself.
   stores new names, secrets and addresses in a local database. The first start creates the key
   and the database. [How it works and what it misses](configuration.md#adaptive-preset-the-default)
 - **onnx.** A large model checks every request before it leaves. Finds more at the
-  first mention; slower, about 4 GB of memory, no learning. With pip, run
-  `python -m privaite download-models` before its first start.
+  first mention; slower, about 4 GB of memory, no learning. In Docker use
+  a `-full` image, with pip run `python -m privaite download-models` before its first start.
 - **light.** Presidio with PrivAiTe's recognizers; 0.5.0 also
   covers common structured-secret formats. No Privacy Filter model is loaded;
-  spaCy language models are still required. It misses names
+  spaCy language models are still required (a `-full` image has them). It misses names
   and secrets that `onnx` finds.
 - **minilm and ultrafast.** The same model on the synchronous path, before every
   request, in place of the Privacy Filter: `minilm` on CPU anywhere, `ultrafast` on the Apple
@@ -169,13 +169,13 @@ This is a fork of [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe); the c
 Docker, model baked in, runs offline:
 
 ```bash
-docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.10.0
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.10.1
 ```
 
 Or pip:
 
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.0.tar.gz"
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.10.1.tar.gz"
 ```
 
 Then point your client at `http://localhost:8400/v1` with the key you chose. The

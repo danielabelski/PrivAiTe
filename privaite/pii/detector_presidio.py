@@ -266,7 +266,8 @@ class PresidioDetector(PIIDetector):
                 raise ValueError(
                     f"spaCy model(s) not installed: {', '.join(missing)}. "
                     "Fetch them on demand with `python -m privaite download-models` "
-                    "(or `python -m spacy download <model>`), use nlp_engine: blank, "
+                    "(or `python -m spacy download <model>`), in Docker use the image tag "
+                    "with the -full suffix, use nlp_engine: blank, "
                     "or narrow presidio.languages. Detection never downloads at runtime."
                 )
             provider = NlpEngineProvider(nlp_configuration=nlp_config)

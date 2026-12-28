@@ -22,7 +22,7 @@ def _base() -> tuple[str, date]:
     dockerfile = (REPO_ROOT / "Dockerfile").read_text()
     match = re.search(
         r"^# Base image checked on (\d{4}-\d{2}-\d{2})\b.*\n"
-        r"FROM (python:[\w.-]+@sha256:[0-9a-f]{64})$",
+        r"FROM (python:[\w.-]+@sha256:[0-9a-f]{64}) AS slim$",
         dockerfile,
         re.M,
     )
