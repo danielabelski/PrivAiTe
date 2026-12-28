@@ -14,7 +14,7 @@ What this does, on 127.0.0.1 only (nothing leaves your machine):
    client still gets the real values back, restored in the reply.
 
 Prerequisites:
-    pip install privaite
+    pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz"
     python -m spacy download en_core_web_lg
 
 Run:
@@ -156,7 +156,7 @@ def _wait_ready(url: str, proxy: subprocess.Popen, timeout: float = 180.0) -> No
             tail = (proxy.stdout.read() if proxy.stdout else "")[-2000:]
             sys.exit(
                 f"PrivAiTe exited during startup:\n{tail}\n"
-                "Hint: pip install privaite && python -m spacy download en_core_web_lg"
+                "Hint: install privaite (see README.md), then python -m privaite download-models"
             )
         try:
             if httpx.get(url, timeout=2.0).status_code == 200:

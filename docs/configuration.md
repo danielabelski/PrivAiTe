@@ -8,7 +8,7 @@ description: >-
 # Configuration reference
 
 Everything below goes in your `privaite.yaml` (`python -m privaite --config privaite.yaml`).
-The [README quick start](https://github.com/crp4222/PrivAiTe#quick-start) runs the shipped
+The [README quick start](https://github.com/danielabelski/PrivAiTe#quick-start) runs the shipped
 `config/privaite.openai.yaml`; this page covers every knob. The minimal working file is:
 
 ```yaml
@@ -141,7 +141,7 @@ gateway:
 
 ## Docker with a custom config
 
-With just `OPENAI_API_KEY` set, the image exposes `gpt-4o-mini` and `gpt-4o`. For
+With just `OPENAI_API_KEY` set, the image forwards any model name to OpenAI. For
 any other provider (Ollama, Azure, a self-hosted endpoint, or your own LiteLLM
 proxy), mount a config:
 
@@ -149,11 +149,8 @@ proxy), mount a config:
 docker run -d -p 8400:8400 \
   -e PRIVAITE_API_KEYS=change-me \
   -v $PWD/privaite.yaml:/app/config/privaite.yaml:ro \
-  ghcr.io/crp4222/privaite
+  ghcr.io/danielabelski/privaite:0.9.0
 ```
-
-The image is published to both `ghcr.io/crp4222/privaite` and Docker Hub
-(`crp4222/privaite`); either works in the commands above.
 
 A minimal `privaite.yaml`:
 
@@ -770,7 +767,7 @@ The `onnx` preset runs the Privacy Filter through ONNX Runtime, and
 hold the same 4-bit weights: `q4` computes in fp32 and `q4f16` in fp16, which
 CPUs do not run natively, so `q4` is the faster one on CPU and `q4f16` is the
 one to try on a GPU session. The measured difference is in
-[detection](https://github.com/crp4222/PrivAiTe/blob/main/docs/detection.md#onnx-variants).
+[detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#onnx-variants).
 
 ```yaml
 pii:
@@ -798,7 +795,7 @@ a multilingual MiniLM trained for this proxy, half the Privacy Filter's
 download (a quarter under `ultrafast`) and several times faster, on CPU and more
 so on the Apple Neural Engine. Nothing changes unless you set one of them: the default stays
 `onnx`. What they detect and how they score is in
-[detection](https://github.com/crp4222/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
+[detection](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
 
 ```yaml
 pii:
@@ -947,7 +944,7 @@ pii:
   detectors:
     dictionary:
       enabled: true
-      path: /app/config/names.tsv   # one "TYPE<tab>value" per line
+      path: /app/dictionaries/names.tsv   # one "TYPE<tab>value" per line
       require_capital: true         # default
       person_min_words: 2           # default
 ```
@@ -965,7 +962,7 @@ also hold `SURNAME` words, one or two initials and the particles `de`, `del`,
 `de la`, `de los` and `de las`; a `SURNAME` anywhere else is ignored. Set `person_min_words: 1` for a
 list of people that must always be masked. The file is read at startup, which
 fails on a missing, empty or invalid file without echoing its content.
-`dictionaries/names.tsv` is a ready-made file of 90,166 first names and
+`dictionaries/names.tsv`, in the image at `/app/dictionaries/names.tsv`, is a ready-made file of 90,166 first names and
 surnames (EU/EEA, UK, US with its Hispanic surnames, Russia, the Balkans, Serbian in both scripts and every case), rebuilt
 by `scripts/dictionaries/build_names.py`; `scripts/dictionaries` also builds a
 file offline from a Wikidata dump and OSM extracts.

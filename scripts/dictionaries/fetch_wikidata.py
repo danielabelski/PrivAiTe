@@ -37,7 +37,7 @@ def request_json(url, params):
         url + "?" + urlencode(params),
         headers={
             "Accept": "application/json",
-            "User-Agent": "PrivAiTe-dictionary-preparation/1.0 (https://github.com/crp4222/PrivAiTe)",
+            "User-Agent": "PrivAiTe-dictionary-preparation/1.0 (https://github.com/danielabelski/PrivAiTe)",
         },
     )
     with urlopen(request, timeout=90) as response:

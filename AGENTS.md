@@ -202,8 +202,10 @@ carries any payload other than fully-held-back content.
   Both the push CI and the publish workflow type-check the integrations:
   skipping them locally once broke a release.
 - Version: bump **both** `pyproject.toml` and `privaite/__init__.py`; date the
-  `CHANGELOG.md` section; bump the integration pins (`privaite>=X`).
-- Install instructions: every docker tag, pip floor and sentence describing a
+  `CHANGELOG.md` section; bump the release archive
+  tag in the integrations (`archive/refs/tags/vX.Y.Z.tar.gz`): `privaite` on PyPI is
+  the original project, so a `privaite>=X` pin installs the wrong code.
+- Install instructions: every docker tag, release archive URL and sentence describing a
   behaviour as not yet shipped moves with the release, or the quick start
   installs the previous version. So does the tag in the README's config
   download (`raw.githubusercontent.com/.../vX.Y.Z/config/...`): on `main` or on

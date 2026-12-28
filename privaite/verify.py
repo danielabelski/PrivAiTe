@@ -295,7 +295,7 @@ def format_report(result: VerificationResult) -> str:
         lines += [f"  {f.value} ({f.entity_type}, {f.where})" for f in result.leaked]
         lines.append("")
         lines.append("Detection is never perfect. Please report this output as an issue:")
-        lines.append("  https://github.com/crp4222/PrivAiTe/issues")
+        lines.append("  https://github.com/danielabelski/PrivAiTe/issues")
     elif not result.restored:
         lines.append(
             "RESULT: FAILED, nothing leaked but the reply came back without the real values."

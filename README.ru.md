@@ -2,6 +2,8 @@
 
 **Ваш агент читает `.env`-файлы, логи и вывод команд, и всё прочитанное уходит провайдеру LLM.** PrivAiTe — локальный прокси: он заменяет секреты и персональные данные в каждом запросе до того, как запрос покинет вашу машину, а персональные данные возвращает на место в ответе.
 
+> **Это форк.** Он сделан на основе [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe), но отличается от него: больше языков, национальные номера документов, нет списка моделей. [Чем отличается](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#об-этом-форке). Все команды установки на этой странице ставят форк.
+
 English version: [README.md](https://github.com/danielabelski/PrivAiTe/blob/main/README.md). Этот файл — русская копия, оба меняются вместе.
 
 ```text
@@ -15,38 +17,54 @@ DB_PASSWORD=[SECRET]
 ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 ```
 
-Это реальный вывод движка с конфигом из поставки, а не макет. В ответе `<EMAIL_ADDRESS_PVT_1>` снова становится настоящим адресом, в том числе при стриминге. `[SECRET]` не возвращается: поставляемые конфиги удаляют секреты и маскируют номера карт насовсем, это [настройка по типу](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Распознавание идёт локально и работает по принципу «насколько получится», без гарантий: [модель угроз](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#модель-угроз) говорит, что не покрыто.
+Это реальный вывод движка с конфигом из поставки, а не макет. В ответе `<EMAIL_ADDRESS_PVT_1>` снова становится настоящим адресом, в том числе при стриминге. `[SECRET]` не возвращается: поставляемые конфиги удаляют секреты и маскируют номера карт насовсем, это [настройка по типу](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#entity-overrides-per-type-methods). Распознавание идёт локально и работает по принципу «насколько получится», без гарантий: [модель угроз](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#модель-угроз) говорит, что не покрыто.
 
 С версии 0.8.0 PrivAiTe поставляет и собственную модель распознавания, [`crp4222/privaite-pii-minilm`](https://huggingface.co/crp4222/privaite-pii-minilm), за двумя необязательными пресетами: `ultrafast` запускает её на Apple Neural Engine (медиана 17 мс на документ), а `minilm` — на CPU где угодно. На публичных корпусах, на которых модель не обучалась, оба маскируют больше прямых идентификаторов, чем пресет по умолчанию ([бенчмарк](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#бенчмарк): 82,9% и 82,7% против 72,7%). Пока вы не выберете один из них, умолчание не меняется.
 
 ## Об этом форке
 
-Это [danielabelski/PrivAiTe](https://github.com/danielabelski/PrivAiTe), форк [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe). Форк смещает фокус на языки, с которыми мы работаем, — сначала английский, русский и сербский, затем языки стран, где действуют GDPR и российский 152-ФЗ, — и на низкую задержку для агентских CLI. Это более узкая цель, чем у оригинала, поэтому изменения остаются здесь и не отправляются в основной проект. Всё добавленное включается явно: без новых настроек форк ведёт себя как оригинал 0.8.5.
+[danielabelski/PrivAiTe](https://github.com/danielabelski/PrivAiTe) — самостоятельный форк [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe) на основе его версии 0.8.5. Главные языки — английский, испанский, русский и сербский, затем языки стран, где действуют GDPR и российский 152-ФЗ; вторая цель — низкая задержка для агентских CLI.
 
-- **Больше форматов секретов.** Ключи DigitalOcean, SendGrid, Slack app, Yandex Cloud (IAM, OAuth, API-ключ), Tavily, Groq и NVIDIA, временные ключи AWS и поля `passphrase` — каждый формат распознаётся по префиксу и длине.
-- **Русские имена во всех падежах** (`pii.detectors.presidio.russian_names`) по словарю pymorphy3: имена, фамилии и отчества, которые модели пропускают в косвенных падежах.
-- **Словарный детектор** (`pii.detectors.dictionary`): имена и места из TSV-файла ищутся за один проход. Имя засчитывается только как два и более подряд идущих слова из словаря с заглавной буквы, поэтому список имён и фамилий маскирует полные имена, но не обычные слова. Готовый список из 90 166 имён и фамилий Европы, США (вместе с латиноамериканскими), России и Балкан, сербские в обеих азбуках и во всех падежах, лежит в [`dictionaries/`](https://github.com/danielabelski/PrivAiTe/tree/main/dictionaries).
-- **Национальные номера по правилам**: российские ИНН и СНИЛС, сербский JMBG, американский SSN, мексиканский CURP и испанские DNI и NIE маскируются с первого упоминания, без модели.
-- **Распространение имён** (`pii.propagate_names`): имя, найденное один раз, маскируется везде, где остальная часть запроса его повторяет, и каждое его слово тоже.
-- **Ни один управляющий символ не блокирует запрос.** Токенизатор MiniLM отбрасывал управляющие символы терминала (цвета, прогресс-бары), и проверка полноты отвечала на весь запрос ошибкой 500.
+| Что добавляет форк | Как включить |
+|---|---|
+| **Национальные номера по правилам**, рядом с названием или по контрольной цифре: российские ИНН и СНИЛС, сербский JMBG, американский SSN, мексиканский CURP, испанские DNI и NIE | включено сразу |
+| **Больше форматов секретов**: ключи DigitalOcean, SendGrid, Slack app, Yandex Cloud, Tavily, Groq и NVIDIA, временные ключи AWS, поля `passphrase` | включено сразу |
+| **Номера устройств и автомобилей**: IMEI, ICCID и национальные форматы номерных знаков | включено сразу |
+| **Нет списка моделей**: имя любой модели уходит вашему провайдеру или роутеру без изменений, а `GET /v1/models` возвращает его список | включено в конфиге OpenAI ниже; в других — [`model_name: "*"`](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#any-model-of-an-upstream-router) |
+| **Русские имена во всех падежах** | включены, если `ru` есть в `pii.detectors.presidio.languages` |
+| **Словарь имён**: 90 166 имён и фамилий Европы, США, России и Балкан; маскируются только полные имена, а не отдельные слова | [`pii.detectors.dictionary`](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#dictionary-detector) |
+| **Распространение имён**: имя, найденное один раз, маскируется во всём запросе | `pii.propagate_names` |
+| **Adaptive Fast**: правила отвечают сразу, а модель изучает новые значения в фоне | [production-профиль](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-fast-production-profile) |
 
-Каждый пуш в `main` собирает образ этого форка, прогоняет на нём смоук-тест и публикует его как `ghcr.io/danielabelski/privaite:main` (а также с тегом `sha-<коммит>`, amd64). Пакет PyPI форк не публикует, а команды установки ниже ставят образ и пакет оригинала: используйте образ выше или соберите из исходников через `pip install -e .`.
+Плейсхолдеры тоже выглядят иначе: здесь `<PERSON_PVT_1>`, в оригинале `<PERSON_1>`. Полный список — в [списке изменений](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md).
+
+Словарь уже лежит в образе. Чтобы включить его вместе с распространением имён, добавьте в свой конфиг:
+```yaml
+pii:
+  propagate_names: true
+  detectors:
+    dictionary:
+      enabled: true
+      path: /app/dictionaries/names.tsv
+```
+
+**Не смешивайте два проекта.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` на Docker Hub и страница в каталоге Open WebUI — это оригинал, без этих изменений. Форка нет ни на PyPI, ни на Docker Hub. С версии 0.9.0 нумерация у форка своя, поэтому одинаковый номер в двух проектах не означает одинаковый код. О проблемах форка пишите в [его Issues](https://github.com/danielabelski/PrivAiTe/issues).
+
+**Теги образа:** `0.9.0` и `latest` — релизы для amd64 и arm64; `main` — последний коммит, только amd64.
 
 **Production-бейслайн:** Adaptive Fast использует синхронные правила для
 секретов и имён, настроенные структурные распознаватели, пользовательские
 правила и известные сигнатуры, с одним внешним MiniLM learner и общей
 зашифрованной дисковой очередью. На принятой синтетической канарейке
 8 агентов × 350 000 токенов максимум задержки до upstream составил
-12,97 с на первом проходе и 3,97 с на повторе. См. [production-конфигурацию](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#adaptive-fast-production-profile).
+12,97 с на первом проходе и 3,97 с на повторе. См. [production-конфигурацию](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#adaptive-fast-production-profile).
 Неизвестные значения могут пройти до обучения; покрытие тестовых примеров
 не гарантирует обнаружение каждого секрета или PII.
 
 ## Посмотреть в работе одной командой, без API-ключа
 
 ```bash
-docker run --rm \
-  ghcr.io/crp4222/privaite:0.8.5 \
-  python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.9.0 python -m privaite verify
 ```
 
 ```text
@@ -58,39 +76,50 @@ docker run --rm \
 RESULT: PASSED, every planted value was replaced before the request left.
 ```
 
-Команда поднимает одноразового провайдера на 127.0.0.1, отправляет ему один и тот же запрос в формате агента напрямую и через PrivAiTe и печатает, что было в теле каждого запроса: каждое подложенное значение показывает `LEAKED` при прямой отправке и `clean` через прокси. Около 20 секунд на CPU ноутбука после загрузки образа (в нём модель распознавания, он занимает около 3 ГБ на диске). Через pip `privaite verify` делает то же после установки ниже; первый запуск скачивает модель (около 900 МБ). Команда завершается с ненулевым кодом, если значение утекло: [docs/verify.md](https://github.com/crp4222/PrivAiTe/blob/main/docs/verify.md).
+Команда поднимает одноразового провайдера на 127.0.0.1, отправляет ему один и тот же запрос в формате агента напрямую и через PrivAiTe и печатает, что было в теле каждого запроса: каждое подложенное значение показывает `LEAK` при прямой отправке и `clean` через прокси. Около 20 секунд на CPU ноутбука после загрузки образа (в нём модель распознавания, он занимает около 4 ГБ на диске). Нужно около 3 ГБ свободной памяти: дайте Docker не меньше 4 ГБ, иначе проверку завершит система или она зависнет. Через pip `privaite verify` делает то же после установки ниже; первый запуск скачивает модель (около 900 МБ). Команда завершается с ненулевым кодом, если значение утекло: [docs/verify.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/verify.md).
 
 ## Быстрый старт
 
 **Docker:** модель распознавания встроена в образ, поэтому он работает офлайн. `PRIVAITE_API_KEYS` — ключ, который ваш клиент отправляет в PrivAiTe (любое значение); `OPENAI_API_KEY` — ваш настоящий ключ провайдера, он остаётся в контейнере.
 ```bash
-docker run -d -p 8400:8400 \
-  -e PRIVAITE_API_KEYS=change-me \
-  -e OPENAI_API_KEY=sk-... \
-  ghcr.io/crp4222/privaite:0.8.5
+docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.9.0
 ```
 
-**pip:** тот же прокси с тем же конфигом из поставки, он открывает модели `gpt-4o-mini` и `gpt-4o`.
+Контейнер готов, когда `http://localhost:8400/ready` отвечает 200.
+
+**pip** (Python 3.11–3.13): тот же прокси с тем же конфигом из поставки, он пересылает в OpenAI имя любой модели.
 ```bash
-python -m pip install --upgrade "privaite>=0.8.5"
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz"
 python -m privaite download-models
-curl -fsSLO https://raw.githubusercontent.com/crp4222/PrivAiTe/v0.8.5/config/privaite.openai.yaml
+curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.9.0/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
-**Подключение:** направьте любой OpenAI-совместимый клиент на `http://localhost:8400/v1` с ключом `change-me` (из Open WebUI в Docker: `http://host.docker.internal:8400/v1`). Для Ollama, Azure или другого провайдера [напишите свой конфиг](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md) и [подключите его в Docker](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#docker-with-a-custom-config). Образ есть и на Docker Hub как `crp4222/privaite:0.8.5`, примеры клиентов — в [`examples/`](https://github.com/crp4222/PrivAiTe/tree/main/examples/).
+Первый запуск скачивает модель распознавания (около 900 МБ). В Windows PowerShell используйте `curl.exe`, а ключи задайте перед последней командой: `$env:OPENAI_API_KEY="sk-..."; $env:PRIVAITE_API_KEYS="change-me"`.
+
+**Подключение:** направьте любой OpenAI-совместимый клиент на `http://localhost:8400/v1` с ключом `change-me` (из Open WebUI в Docker: `http://host.docker.internal:8400/v1`). Для Ollama, Azure или другого провайдера [напишите свой конфиг](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md) и [подключите его в Docker](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#docker-with-a-custom-config). Примеры клиентов — в [`examples/`](https://github.com/danielabelski/PrivAiTe/tree/main/examples/).
 
 ## Claude Code и Codex
 
 Режим шлюза (включается явно, по умолчанию выключен) говорит на родных протоколах агентских CLI. Он очищает каждый запрос, включая результаты инструментов и аргументы вызовов, передаёт собственную авторизацию CLI вышестоящему провайдеру без изменений и восстанавливает ответ.
+
+Сохраните это как `privaite.yaml`:
 ```yaml
 gateway:
   enabled: true
   anthropic:
     base_url: "https://api.anthropic.com/v1"
+pii:
+  detection_cache:
+    enabled: true
 ```
 
-Затем запустите `ANTHROPIC_BASE_URL=http://localhost:8400 claude`. Включите также `pii.detection_cache.enabled: true`: агентские CLI пересылают весь разговор на каждом ходу, а кэш избавляет от повторного сканирования ([модель угроз](https://github.com/crp4222/PrivAiTe/blob/main/docs/threat-model.md) описывает, чем кэш платит по памяти). Поддержка Codex в бете; настройка, сканируемая поверхность и ограничения — в [docs/gateway.md](https://github.com/crp4222/PrivAiTe/blob/main/docs/gateway.md). В перехвате реальных сессий на репозитории с 24 подложенными значениями Claude Code при прямой работе отправил провайдеру 24 из 24, а Codex — 20 из 24. Через шлюз на маленьком примере не дошло ни одного, на большой сессии дошли 2 из 24: [замер](https://github.com/crp4222/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
+Запустите контейнер только на localhost, затем выполните `ANTHROPIC_BASE_URL=http://localhost:8400 claude` (PowerShell: `$env:ANTHROPIC_BASE_URL="http://localhost:8400"; claude`):
+```bash
+docker run -d -p 127.0.0.1:8400:8400 -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.9.0
+```
+
+Кэш распознавания нужен потому, что агентские CLI пересылают весь разговор на каждом ходу ([модель угроз](https://github.com/danielabelski/PrivAiTe/blob/main/docs/threat-model.md) описывает, чем он платит по памяти). Поддержка Codex в бете; настройка, сканируемая поверхность и ограничения — в [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). В перехвате реальных сессий на репозитории с 24 подложенными значениями Claude Code при прямой работе отправил провайдеру 24 из 24, а Codex — 20 из 24. Через шлюз на маленьком примере не дошло ни одного, на большой сессии дошли 2 из 24: [замер](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
 
 - **Измерено, а не обещано.** Эти цифры не доказывают отсутствие утечек на произвольном трафике агентов.
 - **Защищается исходящий трафик, а не агент.** CLI хранит настоящие значения в своём контексте и локальных журналах.
@@ -101,7 +130,7 @@ gateway:
 
 - **Читает внутри JSON.** Аргументы вызовов инструментов разбираются и очищаются по значениям; результаты инструментов и текстовые части мультимодальных сообщений сканируются как любое сообщение.
 - **Восстанавливает ответ, включая стриминг**, в тексте, вызовах инструментов и рассуждениях.
-- **Закрывается при ошибке и работает локально.** Если распознавание падает, запрос блокируется, а не пересылается. Распознавание (Presidio плюс открытая модель privacy-filter от OpenAI) идёт на вашей машине без телеметрии: страница [исходящих соединений](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#outbound-connections) перечисляет, что пытались отправить зависимости и как это отключено.
+- **Закрывается при ошибке и работает локально.** Если распознавание падает, запрос блокируется, а не пересылается. Распознавание (Presidio плюс открытая модель privacy-filter от OpenAI) идёт на вашей машине без телеметрии: страница [исходящих соединений](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#outbound-connections) перечисляет, что пытались отправить зависимости и как это отключено.
 
 ## Бенчмарк
 
@@ -116,12 +145,12 @@ gateway:
 
 Макросреднее по 3 корпусам [privaite-bench](https://github.com/crp4222/privaite-bench), на которых модель PrivAiTe не обучалась: 627 англоязычных документов, размеченных их авторами, — TAB (127 судебных решений, размеченных студентами-юристами), PIILO (200 студенческих эссе, размеченных людьми) и Privy (300 синтетических API-запросов). Остальные 5 корпусов бенчмарка в таблицу не входят, потому что модель обучалась на их обучающих частях; ни одна из других систем не указывает эти 3 корпуса в своих обучающих данных. **Прямые идентификаторы** — имена, email, телефоны, номера документов, карт и счетов, секреты и адреса; идентификатор засчитывается, только если замаскирован каждый его символ. **Точность** — доля замаскированных символов, принадлежащих размеченной сущности, на TAB и Privy (PIILO размечает лишь часть своих персональных данных). **Задержка** — на документ на Apple M1 Pro, на CPU, кроме `ultrafast`. **Осталось в аргументах вызовов** — доля из 37 прямых идентификаторов в 40 JSON-записях Privy, которые всё равно доходят до провайдера, когда запись отправлена в аргументе вызова инструмента; выборка маленькая: guardrail LiteLLM не разбирает JSON аргументов, а LLM Guard — библиотека без понятия запроса. \*Распознавание у него от Presidio: первые три столбца — Presidio 2.2.364 сам по себе, в процессе, без HTTP-перехода guardrail.
 
-`onnx` и `light` измерены на 0.7.2; версии с 0.8.0 по 0.8.3 не меняют их распознавание на этих корпусах, а 0.8.4 меняет только правила секретов (код и ссылки больше не считаются секретом, больше форматов ключей) без нового прогона на них; 0.8.5 соответствует распознаванию оригинала 0.8.5 (пароль, начинающийся как вызов или переменная, снова считается секретом; управляющие символы больше не роняют запрос MiniLM; ложные срабатывания на коде убраны: обращение к члену не URL, константа не место) и добавляет исправление адаптивного обучения и сервисную команду, без нового прогона на этих корпусах. Все 8 корпусов, 25 систем, таблицы по типам и как их перезапустить: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Подробности о модели, включая ложные срабатывания на коде: [распознавание](https://github.com/crp4222/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
+`onnx` и `light` измерены на 0.7.2; версии с 0.8.0 по 0.8.3 не меняют их распознавание на этих корпусах, а 0.8.4 меняет только правила секретов (код и ссылки больше не считаются секретом, больше форматов ключей) без нового прогона на них; 0.8.5 соответствует распознаванию оригинала 0.8.5 (пароль, начинающийся как вызов или переменная, снова считается секретом; управляющие символы больше не роняют запрос MiniLM; ложные срабатывания на коде убраны: обращение к члену не URL, константа не место) и добавляет исправление адаптивного обучения и сервисную команду, без нового прогона на этих корпусах; 0.9.0 добавляет правила для национальных номеров, устройств и номерных знаков, и эта таблица для неё заново не измерялась. Все 8 корпусов, 25 систем, таблицы по типам и как их перезапустить: [RESULTS.md](https://github.com/crp4222/privaite-bench/blob/main/RESULTS.md). Подробности о модели, включая ложные срабатывания на коде: [распознавание](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#privaite-minilm-opt-in).
 
 ## Интеграции
 
-- **Фильтр Open WebUI** ([настройка](https://github.com/crp4222/PrivAiTe/blob/main/integrations/openwebui/README.md), [страница в каталоге](https://openwebui.com/posts/privaite_pii_anonymizer_351aa088)): движок внутри процесса, без отдельного прокси. Open WebUI отправляет запросы заголовков, тегов и продолжений без фильтров, поэтому с облачной моделью используйте отдельный прокси: он видит и эти запросы.
-- **Guardrail для LiteLLM** ([настройка](https://github.com/crp4222/PrivAiTe/blob/main/integrations/litellm/README.md)): собственный guardrail для команд, уже работающих через прокси LiteLLM. Он анонимизирует запросы и восстанавливает ответы на лету, включая аргументы вызовов инструментов, которые встроенный guardrail Presidio в LiteLLM не сканирует.
+- **Фильтр Open WebUI** ([настройка](https://github.com/danielabelski/PrivAiTe/blob/main/integrations/openwebui/README.md)): движок внутри процесса, без отдельного прокси. Open WebUI отправляет запросы заголовков, тегов и продолжений без фильтров, поэтому с облачной моделью используйте отдельный прокси: он видит и эти запросы.
+- **Guardrail для LiteLLM** ([настройка](https://github.com/danielabelski/PrivAiTe/blob/main/integrations/litellm/README.md)): собственный guardrail для команд, уже работающих через прокси LiteLLM. Он анонимизирует запросы и восстанавливает ответы на лету, включая аргументы вызовов инструментов, которые встроенный guardrail Presidio в LiteLLM не сканирует.
 
 ## Модель угроз
 
@@ -134,15 +163,15 @@ PrivAiTe делает **локальную псевдонимизацию**, а 
 - **Модели, выдумавшей значение** вместо копирования плейсхолдера: тогда восстанавливать нечего.
 - **Самого агента в режиме шлюза.** CLI хранит настоящие значения у себя, а его собственный промпт пересылается без сканирования.
 
-Для GDPR или HIPAA рассматривайте это как псевдонимизацию плюс минимизацию передачи; контролёром данных остаётесь вы. Полная версия, включая то, что необязательный кэш распознавания держит в памяти: [docs/threat-model.md](https://github.com/crp4222/PrivAiTe/blob/main/docs/threat-model.md).
+Для GDPR или HIPAA рассматривайте это как псевдонимизацию плюс минимизацию передачи; контролёром данных остаётесь вы. Полная версия, включая то, что необязательный кэш распознавания держит в памяти: [docs/threat-model.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/threat-model.md).
 
 ## Документация
 
-- **Пресеты:** `onnx` — по умолчанию. `light` быстрее и не требует загрузки модели, но пропускает имена, которые находит умолчание: демо выше с `--preset light` не проходит. `minilm` и `ultrafast` включаются явно: они запускают собственную модель PrivAiTe вместо Privacy Filter, `ultrafast` — на Apple Neural Engine для агентских CLI на Mac. Пока вы не зададите пресет, ничего не меняется. [Пресеты](https://github.com/crp4222/PrivAiTe/blob/main/docs/detection.md#presets)
-- **Свои типы и жёсткие блокировки:** регулярные `custom_patterns`, `allow_list` для строк, которые только похожи на персональные данные, судьба каждого типа и `block_entities` для того, что не должно уйти никогда. [Ваша политика, ваши типы](https://github.com/crp4222/PrivAiTe/blob/main/docs/policy.md)
-- **Что сканируется, а что нет:** точные поля запроса. [Справочник API](https://github.com/crp4222/PrivAiTe/blob/main/docs/api.md#what-gets-anonymized)
-- **Всё остальное:** [распознавание](https://github.com/crp4222/PrivAiTe/blob/main/docs/detection.md), [конфигурация](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md), [очистка персональных данных перед вызовом LLM](https://github.com/crp4222/PrivAiTe/blob/main/docs/redact-pii-before-llm.md), [список изменений](https://github.com/crp4222/PrivAiTe/blob/main/CHANGELOG.md) и те же страницы в виде сайта: [crp4222.github.io/PrivAiTe](https://crp4222.github.io/PrivAiTe/). Документация на английском. Для разработки: склонируйте репозиторий, выполните `pip install -e ".[dev]"`, скачайте две модели spaCy из примера выше, затем `python -m pytest tests/`.
+- **Пресеты:** `onnx` — по умолчанию. `light` быстрее и не требует загрузки модели, но пропускает имена и секреты, которые находит пресет по умолчанию. `minilm` и `ultrafast` включаются явно: они запускают собственную модель PrivAiTe вместо Privacy Filter, `ultrafast` — на Apple Neural Engine для агентских CLI на Mac. Пока вы не зададите пресет, ничего не меняется. [Пресеты](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md#presets)
+- **Свои типы и жёсткие блокировки:** регулярные `custom_patterns`, `allow_list` для строк, которые только похожи на персональные данные, судьба каждого типа и `block_entities` для того, что не должно уйти никогда. [Ваша политика, ваши типы](https://github.com/danielabelski/PrivAiTe/blob/main/docs/policy.md)
+- **Что сканируется, а что нет:** точные поля запроса. [Справочник API](https://github.com/danielabelski/PrivAiTe/blob/main/docs/api.md#what-gets-anonymized)
+- **Всё остальное:** [распознавание](https://github.com/danielabelski/PrivAiTe/blob/main/docs/detection.md), [конфигурация](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md), [очистка персональных данных перед вызовом LLM](https://github.com/danielabelski/PrivAiTe/blob/main/docs/redact-pii-before-llm.md), [список изменений](https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md). Документация на английском. Для разработки: склонируйте репозиторий, выполните `pip install -e ".[dev]"`, `python -m privaite download-models`, затем `python -m pytest tests/`.
 
 ## Лицензия
 
-BSD 3-Clause. См. [LICENSE](https://github.com/crp4222/PrivAiTe/blob/main/LICENSE).
+BSD 3-Clause, как и у [оригинального проекта](https://github.com/crp4222/PrivAiTe), авторы которого написали большую часть этого кода. См. [LICENSE](https://github.com/danielabelski/PrivAiTe/blob/main/LICENSE).

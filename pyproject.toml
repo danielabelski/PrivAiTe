@@ -1,6 +1,6 @@
 [project]
 name = "privaite"
-version = "0.8.5"
+version = "0.9.0"
 description = "Drop-in self-hosted LLM proxy that reversibly redacts PII before LLM calls, including tool-call arguments and multimodal content"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -95,11 +95,11 @@ dev = [
 privaite = "privaite.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/crp4222/PrivAiTe"
-Repository = "https://github.com/crp4222/PrivAiTe"
-Documentation = "https://crp4222.github.io/PrivAiTe/"
-Issues = "https://github.com/crp4222/PrivAiTe/issues"
-Changelog = "https://github.com/crp4222/PrivAiTe/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/danielabelski/PrivAiTe"
+Repository = "https://github.com/danielabelski/PrivAiTe"
+Documentation = "https://github.com/danielabelski/PrivAiTe/tree/main/docs"
+Issues = "https://github.com/danielabelski/PrivAiTe/issues"
+Changelog = "https://github.com/danielabelski/PrivAiTe/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 include = ["privaite*"]

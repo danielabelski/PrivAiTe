@@ -103,7 +103,7 @@ the model from the cache deletes that folder with it.
 ### ONNX variants
 
 Two exports of the model are supported, selected with `onnx_variant`
-([configuration](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#onnx-variant)).
+([configuration](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#onnx-variant)).
 They hold the same 4-bit weights; `q4` computes in fp32 and `q4f16` in fp16. On
 the earlier comparative benchmark (120 AI4Privacy documents, since replaced by
 the 8-corpus one), CPU execution provider:
@@ -149,7 +149,7 @@ Neither is perfect alone:
 | `minilm` (opt-in) | Presidio + PrivAiTe MiniLM on CPU | **82.9%** | 83.5% | 88 ms | yes, weaker in code (below) |
 | `ultrafast` (opt-in) | Presidio without spaCy + PrivAiTe MiniLM on the Neural Engine (macOS) | 82.7% | **85.4%** | **17 ms** | yes, weaker in code (below) |
 
-\*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/crp4222/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
+\*Share of direct identifiers fully masked, macro average over the 3 public corpora of privaite-bench that PrivAiTe's model never trained on (627 English documents, [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)); precision is the share of masked characters that belong to a labeled entity. Latencies are medians per document on an Apple M1 Pro, on CPU except `ultrafast`, not large agent-request latency guarantees. `onnx`, `light` and `max` were measured on 0.7.2; 0.8.0 to 0.8.3 leave their detection on these corpora unchanged, and 0.8.4 changes only the credential rules (code and references no longer reported, more key formats) without a new run on them. `max` adds GLiNER: more identifiers masked than `onnx`, at lower precision, more than twice the latency and a torch dependency (`pip install 'privaite[gliner]'`); with it selected but not installed, the proxy fails at startup with an install hint rather than silently degrading.
 
 **`onnx`** combines contextual recognition with structured rules. **`light`** uses Presidio and the same structured-secret rules; it has no contextual Privacy Filter model, and needs no model download beyond the spaCy language models. It misses names that no cue introduces when the text is not in the first configured language: `privaite verify --preset light` reports the English name of its own demo as leaked.
 

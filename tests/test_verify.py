@@ -93,7 +93,7 @@ def test_a_missing_restore_fails_even_with_nothing_leaked():
 def test_the_report_names_what_leaked_and_where_to_report_it():
     report = format_report(_result(leak=True))
     assert "FAILED" in report
-    assert "github.com/crp4222/PrivAiTe/issues" in report
+    assert "github.com/danielabelski/PrivAiTe/issues" in report
     assert "Marie Dupont" in report
 
     passed = format_report(_result(leak=False))

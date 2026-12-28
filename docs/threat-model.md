@@ -7,7 +7,7 @@ description: >-
 
 # Threat model
 
-The [README](https://github.com/crp4222/PrivAiTe#threat-model) carries the short
+The [README](https://github.com/danielabelski/PrivAiTe#threat-model) carries the short
 version. This page is the full one.
 
 PrivAiTe performs **local pseudonymization**, not guaranteed anonymization. Detection runs on your machine; the real ↔ placeholder mapping lives in memory only for the duration of a request and is dropped afterwards.
@@ -37,7 +37,7 @@ risks matter. Per-request mapping and policy enforcement are unchanged.
 
 **What it does NOT protect against:**
 
-- **PII the detector misses.** Detection is statistical and never 100% (see the [benchmark](https://github.com/crp4222/PrivAiTe#benchmark)). A name it doesn't recognize reaches the provider. Treat the output as best-effort, not a guarantee.
+- **PII the detector misses.** Detection is statistical and never 100% (see the [benchmark](https://github.com/danielabelski/PrivAiTe#benchmark)). A name it doesn't recognize reaches the provider. Treat the output as best-effort, not a guarantee.
 - **Unrecognized secret formats.** Context changed the model's predictions in the historical log benchmark. 0.5.0 adds rules for common credential assignments, URI passwords and bearer headers, including that fixture's field names. Unknown names, encoded or split values, and bare values without their field context can still survive; since 0.7.1 a bare copy is covered when the same request showed the value in a recognized field first. This affects every surface that uses the engine. Supported formats and remaining boundary limits are in [detection](detection.md).
 - **Re-identification from context.** Even with names replaced, the surrounding text can stay identifying ("the CEO of `<ORG_PVT_1>` who resigned in March").
 - **A compromised local machine.** The mapping and raw text live in local memory; this is not a defense against a local attacker.

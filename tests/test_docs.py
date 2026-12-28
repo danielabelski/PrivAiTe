@@ -15,6 +15,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = REPO_ROOT / "scripts" / "gen_llms_full.py"
+FORK = "https://github.com/danielabelski/PrivAiTe"
 
 
 def _load_generator():
@@ -111,8 +112,9 @@ def test_openwebui_filter_floor_matches_the_shipped_version() -> None:
 
     filter_source = (REPO_ROOT / "integrations" / "openwebui" / "privaite_filter.py").read_text()
     readme = (REPO_ROOT / "integrations" / "openwebui" / "README.md").read_text()
-    assert f"requirements: privaite>={__version__}" in filter_source
-    assert f"privaite>={__version__}" in readme
+    archive = f"privaite @ {FORK}/archive/refs/tags/v{__version__}.tar.gz"
+    assert f"requirements: {archive}\n" in filter_source
+    assert archive in readme
 
 
 def test_no_install_instruction_points_at_a_superseded_version() -> None:
@@ -131,13 +133,29 @@ def test_no_install_instruction_points_at_a_superseded_version() -> None:
 
     # Only install targets: a docker tag or a pip specifier. Prose naming an
     # older version in a historical measurement is deliberate and stays.
-    target = re.compile(r"privaite[:>=]=?(\d+\.\d+\.\d+)")
+    target = re.compile(r"(?:privaite[:>=]=?|/archive/refs/tags/v)(\d+\.\d+\.\d+)")
     stale: list[str] = []
     for page in pages:
         for version in set(target.findall(page.read_text())):
             if version != __version__:
                 stale.append(f"{page.relative_to(REPO_ROOT)} -> {version}")
     assert not stale, f"install instructions on a superseded version: {sorted(stale)}"
+
+
+def test_install_instructions_install_this_fork() -> None:
+    """The original project owns the PyPI name and its own images: a command that
+    uses them installs code without this fork's changes."""
+    import re
+
+    pages = [REPO_ROOT / "README.md", REPO_ROOT / "README.ru.md", REPO_ROOT / "llms.txt"]
+    pages += sorted((REPO_ROOT / "docs").glob("*.md"))
+    pages += sorted((REPO_ROOT / "integrations").glob("*/README.md"))
+    original = re.compile(
+        r"^.*(?:docker run.*crp4222/|FROM .*crp4222/|pip install [^`]*\"?privaite(?:[>=]|\"?$)).*$",
+        re.M,
+    )
+    found = [f"{p.name}: {m}" for p in pages for m in original.findall(p.read_text("utf-8"))]
+    assert found == []
 
 
 def test_files_downloaded_by_the_docs_come_from_the_shipped_tag() -> None:
@@ -155,7 +173,7 @@ def test_files_downloaded_by_the_docs_come_from_the_shipped_tag() -> None:
     pages += sorted((REPO_ROOT / "docs").glob("*.md"))
     pages += sorted((REPO_ROOT / "integrations").glob("*/README.md"))
 
-    ref = re.compile(r"raw\.githubusercontent\.com/crp4222/PrivAiTe/([^/\s)]+)/config/")
+    ref = re.compile(r"raw\.githubusercontent\.com/danielabelski/PrivAiTe/([^/\s)]+)/config/")
     wrong = [
         f"{page.relative_to(REPO_ROOT)} -> {found}"
         for page in pages

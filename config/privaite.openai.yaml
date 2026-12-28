@@ -9,16 +9,13 @@ auth:
 
 providers:
   # Drop-in OpenAI: this config is selected automatically when OPENAI_API_KEY is
-  # set in the environment and no config/privaite.yaml is mounted. Add more models
-  # by copying a block. Uses the standard OpenAI provider via litellm.
-  - model_name: "gpt-4o-mini"
+  # set in the environment and no config/privaite.yaml is mounted. Every model
+  # name goes to api_base unchanged, so there is no model list to maintain. Point
+  # api_base at any other OpenAI-compatible provider or router to use that one.
+  - model_name: "*"
     litellm_params:
-      model: "openai/gpt-4o-mini"
-      api_key: "${OPENAI_API_KEY}"
-
-  - model_name: "gpt-4o"
-    litellm_params:
-      model: "openai/gpt-4o"
+      model: "openai/*"
+      api_base: "https://api.openai.com/v1"
       api_key: "${OPENAI_API_KEY}"
 
 pii:

@@ -28,7 +28,7 @@ same values live in two more places:
 - **Tool output.** When an agent reads a file, the file comes back into the
   conversation as a tool result and is resent with every following turn. This is
   how `.env` contents and log lines reach a provider without anyone pasting
-  them: [measured here on real Claude Code and Codex sessions](https://github.com/crp4222/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
+  them: [measured here on real Claude Code and Codex sessions](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
 
 Whatever you pick below, check it against all three. A tool that scores well on
 plain text can still forward everything in the other two.
@@ -86,7 +86,7 @@ replaces values irreversibly and covers message text only.
 [LLM Guard](https://github.com/protectai/llm-guard) was the reference
 open-source scanner suite and is archived as of July 2026. A detailed
 side-by-side, including where PrivAiTe loses, is on the
-[comparison page](https://github.com/crp4222/PrivAiTe/blob/main/docs/comparison.md).
+[comparison page](https://github.com/danielabelski/PrivAiTe/blob/main/docs/comparison.md).
 
 Pick this if several clients talk to the model, or if any of them is an agent.
 
@@ -122,4 +122,4 @@ straight to it and then through a real proxy, and prints both request bodies. It
 exits non-zero if a planted value reached the wire. With any other tool, point it
 at a local endpoint that logs what it receives and compare the two bodies
 yourself. More ways to audit, including on your own data:
-[verification](https://github.com/crp4222/PrivAiTe/blob/main/docs/verify.md).
+[verification](https://github.com/danielabelski/PrivAiTe/blob/main/docs/verify.md).

@@ -9,8 +9,9 @@ yet implemented).
 
 ## Install
 
-1. Make `privaite` available to the LiteLLM proxy: `pip install "privaite>=0.8.5"`
-   in the same environment (or image) as LiteLLM.
+1. Install this fork's `privaite` in the same environment (or image) as LiteLLM:
+   `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz"`.
+   A plain `pip install privaite` is the original project, not this fork.
 2. Put `privaite_guardrail.py` next to your `config.yaml`.
 3. Reference it by dot-notation in `config.yaml`:
 
@@ -64,7 +65,7 @@ detector reads them.
   PrivAiTe cannot stop its price-table download for it: set
   `LITELLM_LOCAL_MODEL_COST_MAP=True` on the proxy, and `ORT_DISABLE_TELEMETRY=1`
   with `preset: "onnx"`. See
-  [outbound connections](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#outbound-connections).
+  [outbound connections](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#outbound-connections).
 
 ## What it covers that the built-in Presidio guardrail does not
 

@@ -217,7 +217,7 @@ field) is deliberately relayed as written, and that is where your `CLAUDE.md`
 and project context live.
 
 Read the leak count as a floor, and read the full
-[threat model](https://github.com/crp4222/PrivAiTe#threat-model) before relying
+[threat model](https://github.com/danielabelski/PrivAiTe#threat-model) before relying
 on any of it.
 
 ## Reproduce it
@@ -242,5 +242,5 @@ reads, and therefore what can leak, depends on the model, so both are pinned by
 the harness.
 
 The tool that produced the protected arm is
-[PrivAiTe](https://github.com/crp4222/PrivAiTe), and its gateway setup is in
-[docs/gateway.md](https://github.com/crp4222/PrivAiTe/blob/main/docs/gateway.md).
+[PrivAiTe](https://github.com/danielabelski/PrivAiTe), and its gateway setup is in
+[docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md).

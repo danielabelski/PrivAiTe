@@ -5,7 +5,7 @@ Thanks for your interest in contributing!
 ## Getting started
 
 ```bash
-git clone https://github.com/crp4222/PrivAiTe.git
+git clone https://github.com/danielabelski/PrivAiTe.git
 cd PrivAiTe
 pip install -e ".[dev]"
 python -m privaite download-models

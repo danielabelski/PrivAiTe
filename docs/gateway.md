@@ -404,6 +404,6 @@ on the machine.
   integration, the `chatgpt.com` Codex backend is undocumented and could change
   without notice, and API-key mode is the durable path.
 - Everything in the README
-  [threat model](https://github.com/crp4222/PrivAiTe#threat-model) still
+  [threat model](https://github.com/danielabelski/PrivAiTe#threat-model) still
   applies: this is pseudonymization, not anonymization, and detection is
   best-effort.

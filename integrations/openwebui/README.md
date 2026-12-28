@@ -7,13 +7,13 @@ text.
 
 ## Install
 
-1. Make sure `privaite` is available to Open WebUI. The filter declares
-   `requirements: privaite>=0.8.5`, so Open WebUI installs it automatically from
-   PyPI. You can also install it into the Open WebUI environment yourself
-   (`pip install privaite`), which is the recommended path: see the first-run
-   memory note below. Note that Open WebUI only resolves that requirement when
-   the package is absent; an environment that already has an older `privaite` is
-   not upgraded for you.
+1. Make sure this fork's `privaite` is available to Open WebUI. The filter's
+   `requirements` line points at the release archive of the fork, so Open WebUI
+   installs it automatically. You can also install it into the Open WebUI
+   environment yourself, which is the recommended path (see the first-run memory
+   note below): `pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz"`.
+   A plain `pip install privaite` and the filter on the Open WebUI hub are the
+   original project, not this fork.
 2. In Open WebUI: Admin Panel, Functions, "+", paste the contents of
    `privaite_filter.py`, save, then enable it.
 3. Open the function's valves to pick the preset and the languages. The default
@@ -53,7 +53,7 @@ older one the filter refuses the request rather than silently forwarding the PII
   the telemetry and downloads of its dependencies when it is imported, but a
   library Open WebUI already loaded has read its environment by then. Set
   `ORT_DISABLE_TELEMETRY=1` on the Open WebUI container:
-  [outbound connections](https://github.com/crp4222/PrivAiTe/blob/main/docs/configuration.md#outbound-connections).
+  [outbound connections](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#outbound-connections).
 
 - **First use can get the container OOM-killed. Pre-install instead.** The
   filter runs Presidio and spaCy inside Open WebUI and downloads the spaCy models
@@ -67,7 +67,7 @@ older one the filter refuses the request rather than silently forwarding the PII
 
   ```dockerfile
   FROM ghcr.io/open-webui/open-webui:main
-  RUN pip install --no-cache-dir "privaite>=0.8.5" && \
+  RUN pip install --no-cache-dir "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz" && \
       python -m spacy download en_core_web_lg
   ```
 

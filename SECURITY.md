@@ -2,7 +2,8 @@
 
 ## Supported versions
 
-Only the latest released version of `privaite` (on PyPI) receives security fixes.
+Only the latest release of this fork receives security fixes. Problems that also
+exist in the original project should be reported there as well.
 Please upgrade before reporting.
 
 ## Reporting a vulnerability
@@ -10,7 +11,7 @@ Please upgrade before reporting.
 Do not open a public issue for security problems. Report privately through GitHub's
 private vulnerability reporting:
 
-https://github.com/crp4222/PrivAiTe/security/advisories/new
+https://github.com/danielabelski/PrivAiTe/security/advisories/new
 
 Include a description, affected version, and steps to reproduce. This is a
 best-effort, single-maintainer project, so please allow time for a response.

@@ -4,9 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.9.0] - 2026-12-28
+
+The first release with the fork's own version number. The original project,
+[crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe), numbers its releases
+separately; this one is based on its 0.8.5.
 
 ### Added
+- The image contains the name dictionary at `/app/dictionaries/names.tsv`.
 - `model_name: "*"` with `model: "openai/*"` and an `api_base`: PrivAiTe keeps no
   model list. Every model name goes to that upstream unchanged and `GET /v1/models`
   returns the upstream's list, so a model added there no longer gets a 404.
@@ -46,6 +51,10 @@ All notable changes to this project are documented here. The format follows
   find only behind its word, so a later mention without the word can be masked.
 
 ### Changed
+- `config/privaite.openai.yaml`, the config the image picks when `OPENAI_API_KEY` is
+  set, forwards every model name to OpenAI instead of only `gpt-4o-mini` and `gpt-4o`.
+- The README, the docs and both integrations install this fork: its image, or the
+  source archive of its release. They used to install the original's packages.
 - Request-local placeholders carry a mark: `<PERSON_PVT_1>` instead of `<PERSON_1>`,
   so a short one is recognizable without its brackets. `session_restore`
   placeholders keep their format.

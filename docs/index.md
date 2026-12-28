@@ -17,7 +17,7 @@ leaves your machine, then puts the personal data back in the reply. It reads
 inside tool-call arguments and tool results, not only the chat text. Nothing
 phones home.
 
-[See it work](#see-it-work-in-one-command-no-api-key) | [Get started](#install) | [See the benchmark](https://github.com/crp4222/privaite-bench) | [GitHub](https://github.com/crp4222/PrivAiTe)
+[See it work](#see-it-work-in-one-command-no-api-key) | [Get started](#install) | [See the benchmark](https://github.com/crp4222/privaite-bench) | [GitHub](https://github.com/danielabelski/PrivAiTe)
 
 ```text
 # your agent reads and sends:
@@ -41,15 +41,13 @@ Detection runs locally and is best-effort, not a guarantee: the
 ## See it work in one command, no API key
 
 ```bash
-docker run --rm \
-  ghcr.io/crp4222/privaite:0.8.5 \
-  python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.9.0 python -m privaite verify
 ```
 
 It starts a throwaway provider on 127.0.0.1, sends the same agent-shaped request
 straight to it and then through PrivAiTe, and prints which planted values each
 request body contained. About 20 seconds on a laptop CPU once the image is
-pulled, and it exits non-zero if a value leaks.
+pulled and about 3 GB of free memory, and it exits non-zero if a value leaks.
 [What it prints and how to read it](verify.md).
 
 ---
@@ -80,7 +78,7 @@ variables where secrets live. That is the gap PrivAiTe was built for.
    tool-call arguments, so your application receives what it expected.
 
 The model only ever sees the stand-ins. You can prove it on your own machine in
-90 seconds: a [runnable demo](https://github.com/crp4222/PrivAiTe/blob/main/examples/demo_tool_call_leak.py)
+90 seconds: a [runnable demo](https://github.com/danielabelski/PrivAiTe/blob/main/examples/demo_tool_call_leak.py)
 starts a fake provider that records what it receives, then sends the same
 agent request without and with PrivAiTe. The engine is open source, so you can
 also read exactly what it sends.
@@ -160,27 +158,25 @@ The benchmark is public and reproducible. Run it yourself.
 
 ## Install
 
+This is a fork of [crp4222/PrivAiTe](https://github.com/crp4222/PrivAiTe); the commands below install the fork
+([what is different](https://github.com/danielabelski/PrivAiTe#about-this-fork)).
+
 Docker, model baked in, runs offline:
 
 ```bash
-docker run -d -p 8400:8400 \
-  -e PRIVAITE_API_KEYS=change-me \
-  -e OPENAI_API_KEY=sk-... \
-  ghcr.io/crp4222/privaite
+docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.9.0
 ```
-
-Also on Docker Hub as `crp4222/privaite`.
 
 Or pip:
 
 ```bash
-pip install privaite
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.9.0.tar.gz"
 python -m privaite download-models
 ```
 
 Then point your client at `http://localhost:8400/v1` with the key you chose. The
 full quickstart, config reference, and threat model are in the
-[README](https://github.com/crp4222/PrivAiTe#readme).
+[README](https://github.com/danielabelski/PrivAiTe#readme).
 
 ---
 
