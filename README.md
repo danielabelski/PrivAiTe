@@ -97,7 +97,7 @@ The first start downloads the detection model (about 120 MB) and creates the key
 
 ## Other presets
 
-The default two-path scheme needs no setting. Everything else is one line in the config, `pii.preset`:
+The default two-path scheme needs no setting. If some clients go to the provider and others through your own proxy, run it as [one learner with two proxies](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#one-learner-two-proxies). Everything else is one line in the config, `pii.preset`:
 
 | Preset | What it does instead | Docker | pip |
 |---|---|---|---|

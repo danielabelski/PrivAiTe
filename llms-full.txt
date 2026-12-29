@@ -106,7 +106,7 @@ The first start downloads the detection model (about 120 MB) and creates the key
 
 ## Other presets
 
-The default two-path scheme needs no setting. Everything else is one line in the config, `pii.preset`:
+The default two-path scheme needs no setting. If some clients go to the provider and others through your own proxy, run it as [one learner with two proxies](https://github.com/danielabelski/PrivAiTe/blob/main/docs/configuration.md#one-learner-two-proxies). Everything else is one line in the config, `pii.preset`:
 
 | Preset | What it does instead | Docker | pip |
 |---|---|---|---|
@@ -1413,6 +1413,120 @@ commands are in the README under
 
 Before 0.10.0 a config without a `preset` meant `onnx`: name it to keep the old
 behavior.
+
+## One learner, two proxies
+
+Another way to run the default scheme, for clients that need different upstreams:
+
+| Container | Port | Sends to |
+|---|---|---|
+| `direct` | 8401 | the providers |
+| `router` | 8402 | your own proxy, such as 9Router or LiteLLM |
+| `learner` | none | nothing: it has no network |
+
+Only the learner runs MiniLM. All three share one state volume, so a value learned
+from the traffic of one proxy is masked by the other too.
+
+`compose.yaml`, with `PRIVAITE_API_KEYS` and `ROUTER_API_KEY` in `.env` next to it:
+
+```yaml
+x-privaite: &privaite
+  image: ghcr.io/danielabelski/privaite:0.13.0
+  restart: unless-stopped
+  volumes:
+    - ./config:/app/config:ro
+    - privaite-state:/state
+
+x-proxy: &proxy
+  <<: *privaite
+  environment:
+    PRIVAITE_API_KEYS: ${PRIVAITE_API_KEYS:?set it in .env}
+    ROUTER_API_KEY: ${ROUTER_API_KEY:?set it in .env}
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  depends_on:
+    learner:
+      condition: service_healthy
+
+services:
+  learner:
+    <<: *privaite
+    network_mode: none
+    stop_grace_period: 60s
+    command: ["python", "-m", "privaite.pii.learning_service", "--config", "/app/config/direct.yaml", "--database", "/state/signatures.db", "--key-file", "/state/signatures.key"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8410/ready"]
+      interval: 10s
+      timeout: 5s
+      start_period: 180s
+
+  direct:
+    <<: *proxy
+    command: ["python", "-m", "privaite", "--config", "/app/config/direct.yaml"]
+    ports: ["127.0.0.1:8401:8400"]
+
+  router:
+    <<: *proxy
+    command: ["python", "-m", "privaite", "--config", "/app/config/router.yaml"]
+    ports: ["127.0.0.1:8402:8400"]
+
+volumes:
+  privaite-state:
+```
+
+`config/direct.yaml`, which the learner reads too:
+
+```yaml
+pii:
+  preset: adaptive
+  adaptive:
+    start_learner: false
+
+gateway:
+  enabled: true
+  anthropic:
+    base_url: "https://api.anthropic.com/v1"
+  openai_responses:
+    base_url: "https://api.openai.com/v1"
+```
+
+`config/router.yaml`:
+
+```yaml
+pii:
+  preset: adaptive
+  adaptive:
+    start_learner: false
+
+gateway:
+  enabled: true
+  anthropic:
+    base_url: "http://host.docker.internal:20128/v1"
+  openai_responses:
+    base_url: "http://host.docker.internal:20128/v1"
+
+providers:
+  - model_name: "*"
+    litellm_params:
+      model: "openai/*"
+      api_base: "http://host.docker.internal:20128/v1"
+      api_key: "${ROUTER_API_KEY}"
+      max_retries: 0
+```
+
+Run `docker compose up -d`, then point each client at its port, for example
+`ANTHROPIC_BASE_URL=http://localhost:8401 claude`.
+
+- **Keep the `pii` section identical in both files**, your own patterns and
+  `allow_list` included: the learner follows `direct.yaml`.
+- **`start_learner: false`** keeps the proxies from starting a learner of their own.
+- **The learner starts first.** It creates the key and the database, and the proxies
+  refuse to start without them.
+- **If the learner stops**, the proxies keep answering and keep masking what the rules
+  and the database know. New requests wait in the encrypted queue and are learned when
+  it is back.
+- **Your proxy must accept connections from containers**, not only from `127.0.0.1` of
+  the host.
 
 ## Adaptive Fast production profile
 

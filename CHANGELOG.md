@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Documentation
 - OpenCode setup in `docs/gateway.md`, and the setup comic in both READMEs.
+- How to run one learner with two proxies, one to the providers and one to your own
+  proxy, in `docs/configuration.md`.
 
 ## [0.13.0] - 2026-12-28
 
