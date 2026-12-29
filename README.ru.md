@@ -122,6 +122,8 @@ OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config pr
 
 ## Claude Code и Codex
 
+[![Комикс на английском: как установить PrivAiTe и работать через него с Claude Code, Codex и OpenCode](https://raw.githubusercontent.com/danielabelski/PrivAiTe/main/docs/comic/privaite-agents.png)](https://github.com/danielabelski/PrivAiTe/blob/main/docs/comic/privaite-agents.svg)
+
 Режим шлюза (включается явно, по умолчанию выключен) говорит на родных протоколах агентских CLI. Он очищает каждый запрос, включая результаты инструментов и аргументы вызовов, передаёт собственную авторизацию CLI вышестоящему провайдеру без изменений и восстанавливает ответ.
 
 Сохраните это как `privaite.yaml`:
@@ -137,7 +139,7 @@ gateway:
 docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.13.0
 ```
 
-Поддержка Codex в бете; настройка, сканируемая поверхность и ограничения — в [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). В перехвате реальных сессий на репозитории с 24 подложенными значениями Claude Code при прямой работе отправил провайдеру 24 из 24, а Codex — 20 из 24. Через шлюз с пресетом `onnx` на маленьком примере не дошло ни одного, на большой сессии дошли 2 из 24; пресет по умолчанию, `adaptive`, там не измеряли: [замер](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
+OpenCode работает с API-ключами: [его настройка](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md#opencode). Поддержка Codex в бете; настройка, сканируемая поверхность и ограничения — в [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). В перехвате реальных сессий на репозитории с 24 подложенными значениями Claude Code при прямой работе отправил провайдеру 24 из 24, а Codex — 20 из 24. Через шлюз с пресетом `onnx` на маленьком примере не дошло ни одного, на большой сессии дошли 2 из 24; пресет по умолчанию, `adaptive`, там не измеряли: [замер](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
 
 - **Измерено, а не обещано.** Эти цифры не доказывают отсутствие утечек на произвольном трафике агентов.
 - **Защищается исходящий трафик, а не агент.** CLI хранит настоящие значения в своём контексте и локальных журналах.

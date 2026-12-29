@@ -228,6 +228,32 @@ actually talks to (`https://chatgpt.com/backend-api/codex`, commented in the
 YAML above). For API-key mode, keep the default `https://api.openai.com/v1`;
 that is the durable, documented upstream.
 
+## OpenCode
+
+Point both providers at the gateway in `~/.config/opencode/opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "anthropic": { "options": { "baseURL": "http://localhost:8400/v1" } },
+    "openai": { "options": { "baseURL": "http://localhost:8400/v1" } }
+  }
+}
+```
+
+Use API keys and the default `https://api.openai.com/v1` upstream for
+`openai_responses`. OpenAI models use `/v1/responses`, the beta part of the gateway.
+
+**Only these two providers go through PrivAiTe.** A model of any other provider
+sends its requests directly, unscrubbed. OpenCode can also pick up configuration
+from elsewhere, so make a first request with invented data and check that it
+appears in the PrivAiTe log.
+
+Checked with OpenCode 1.19.6 against a stand-in provider, not the real APIs: only
+placeholders reached it, and the reply was restored for both providers. Signing in
+with a ChatGPT subscription was not tested.
+
 ## What is scanned (and what is not)
 
 **Anthropic Messages.** Scanned: `messages[]` content when it is a plain

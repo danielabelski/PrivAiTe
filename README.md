@@ -122,6 +122,8 @@ On Windows, download the file with `curl.exe -fsSLo privaite.yaml` and change it
 
 ## Claude Code and Codex
 
+[![Comic: how to install PrivAiTe and use it with Claude Code, Codex and OpenCode](https://raw.githubusercontent.com/danielabelski/PrivAiTe/main/docs/comic/privaite-agents.png)](https://github.com/danielabelski/PrivAiTe/blob/main/docs/comic/privaite-agents.svg)
+
 Gateway mode (opt-in, off by default) speaks the native protocols of agent CLIs. It scrubs each request, tool results and tool-call arguments included, relays the CLI's own auth upstream untouched, and restores the reply.
 
 Save this as `privaite.yaml`:
@@ -137,7 +139,7 @@ Start it on localhost only, then run `ANTHROPIC_BASE_URL=http://localhost:8400 c
 docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.13.0
 ```
 
-Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). In wire-level captures of real sessions on a repository with 24 planted values, Claude Code sent 24 of 24 to its provider and Codex 20 of 24 when run directly. Through the gateway with the `onnx` preset, none reached it on the small fixture and 2 of 24 did on a larger session; the default `adaptive` preset was not measured there: [the measurement](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
+OpenCode works with API keys: [its setup](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md#opencode). Codex support is beta; setup, scanned surface and limits are in [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). In wire-level captures of real sessions on a repository with 24 planted values, Claude Code sent 24 of 24 to its provider and Codex 20 of 24 when run directly. Through the gateway with the `onnx` preset, none reached it on the small fixture and 2 of 24 did on a larger session; the default `adaptive` preset was not measured there: [the measurement](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).
 
 - **Measured, not promised.** Those numbers do not establish zero leaks on arbitrary agent traffic.
 - **It protects the egress, not the agent.** The CLI keeps the real values in its own context and local transcripts.
