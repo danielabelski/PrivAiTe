@@ -149,11 +149,11 @@ docker run -d -p 8400:8400 \
   -v privaite-state:/state \
   -e PRIVAITE_API_KEYS=change-me \
   -v $PWD/privaite.yaml:/app/config/privaite.yaml:ro \
-  ghcr.io/danielabelski/privaite:0.13.0
+  ghcr.io/danielabelski/privaite:0.13.1
 ```
 
 The image contains the default `adaptive` preset only. For `preset: onnx` or
-`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.13.0-full`), about
+`preset: light` use the `-full` tag (`ghcr.io/danielabelski/privaite:0.13.1-full`), about
 4 GB on disk: from the default image they refuse to start and name the missing
 spaCy models. To build it yourself: `docker build --target full .`
 
@@ -522,7 +522,7 @@ from the traffic of one proxy is masked by the other too.
 
 ```yaml
 x-privaite: &privaite
-  image: ghcr.io/danielabelski/privaite:0.13.0
+  image: ghcr.io/danielabelski/privaite:0.13.1
   restart: unless-stopped
   volumes:
     - ./config:/app/config:ro

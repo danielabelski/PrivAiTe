@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-30
+
 ### Fixed
 - Two proxies that start for the first time at the same moment on one empty state folder
   no longer race to create the key and the database; one of them used to exit.
