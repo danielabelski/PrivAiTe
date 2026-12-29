@@ -16,6 +16,7 @@ from typing import Literal
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from filelock import FileLock
 
 from privaite.config.schema import PIIConfig, PresidioDetectorConfig
 from privaite.middleware.limits import RequestSizeLimitMiddleware
@@ -49,12 +50,17 @@ def _prepare_store(database: Path, key_file: Path) -> None:
     if database.resolve() == key_file.resolve():
         raise ValueError("Database and key must be separate")
     DiskLearningQueue.checked_path(database, key_file)
-    if not key_file.exists():
-        if database.exists():
-            raise ValueError("Existing database requires its original key")
-        _private_file(key_file, os.urandom(32))
-    if len(key_file.read_bytes()) != 32:
-        raise ValueError("Invalid signature key")
+    database.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with FileLock(str(database) + ".init.lock", timeout=30):
+        if not key_file.exists():
+            if database.exists():
+                raise ValueError("Existing database requires its original key")
+            _private_file(key_file, os.urandom(32))
+        if len(key_file.read_bytes()) != 32:
+            raise ValueError("Invalid signature key")
+        if not database.exists():
+            _private_file(database, b"")
+            SignatureStore(str(database), key_file.read_bytes()).close()
 
 
 async def _read_text(request: Request) -> str | None:
@@ -112,8 +118,6 @@ def create_learning_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if not database.exists():
-            _private_file(database, b"")
         with SignatureStore(str(database), key_file.read_bytes(), cache_bytes=CACHE_BYTES) as store:
             rules: PIIDetector
             if pii_config is not None:

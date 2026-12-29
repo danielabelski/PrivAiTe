@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Two proxies that start for the first time at the same moment on one empty state folder
+  no longer race to create the key and the database; one of them used to exit.
+
 ### Documentation
 - OpenCode setup in `docs/gateway.md`, and the setup comic in both READMEs.
 - How to run one learner with two proxies, one to the providers and one to your own

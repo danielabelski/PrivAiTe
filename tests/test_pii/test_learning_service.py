@@ -1,4 +1,6 @@
 import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -7,6 +9,7 @@ from privaite.pii.detector_base import PIIDetector
 from privaite.pii.entity import PIIEntity
 from privaite.pii.learning_queue import DiskLearningQueue
 from privaite.pii.learning_service import create_learning_app
+from privaite.pii.signatures import SignatureStore
 
 VALUE = "SyntheticCredential123"
 
@@ -253,6 +256,22 @@ def test_missing_key_for_existing_database_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="key"):
         create_learning_app(db, key, model=Model())
     assert not key.exists()
+
+
+def test_learners_that_start_together_agree_on_one_new_store(tmp_path):
+    for attempt in range(10):
+        state = tmp_path / str(attempt)
+        start = threading.Barrier(6)
+
+        def prepare(state=state, start=start):
+            start.wait()
+            create_learning_app(state / "db", state / "key", model=Model())
+            return (state / "key").read_bytes()
+
+        with ThreadPoolExecutor(6) as pool:
+            keys = {job.result() for job in [pool.submit(prepare) for _ in range(6)]}
+        assert len(keys) == 1
+        SignatureStore(str(state / "db"), keys.pop(), read_only=True).close()
 
 
 async def test_initial_snapshot_created_at_startup(tmp_path):
