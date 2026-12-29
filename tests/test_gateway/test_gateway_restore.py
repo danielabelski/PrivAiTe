@@ -1014,3 +1014,114 @@ def test_complete_arguments_restore_fake_replacements_requiring_json_escapes(gat
     arguments = json.dumps({"value": fake}).replace("/", r"\/")
     restored = restore_tree(app.state.pii_engine, {"arguments": arguments}, mapping, frozenset())
     assert json.loads(restored["arguments"]) == {"value": "Synthetic Original"}
+
+
+# ---------------------------------------------------------------------------
+# A placeholder the provider wrote with JSON escapes inside tool arguments
+# ---------------------------------------------------------------------------
+
+# Go's JSON encoder writes < and > as \u003c and \u003e. Ollama's
+# OpenAI-compatible routes are built on it, so a session through the gateway
+# got this back and the agent ran its tool on "<PERSON_PVT_1>".
+_ESCAPED_ARGS = '{"name": "\\u003cPERSON_PVT_1\\u003e", "cc": []}'
+_ESCAPED_WANT = {"name": "Marie Dupont", "cc": []}
+
+
+@pytest.mark.asyncio
+async def test_responses_streamed_arguments_restore_a_json_escaped_placeholder(gateway_app):
+    app, upstream = gateway_app
+    item = {"type": "function_call", "id": "fc1", "call_id": "c1", "name": "send"}
+    # one delta boundary falls inside each escape
+    deltas = ['{"name": "\\u00', "3cPERSON_PVT_1\\u003", 'e", "cc": []}']
+    upstream.set_sse(
+        [
+            *[
+                (
+                    "response.function_call_arguments.delta",
+                    {
+                        "type": "response.function_call_arguments.delta",
+                        "item_id": "fc1",
+                        "delta": delta,
+                    },
+                )
+                for delta in deltas
+            ],
+            (
+                "response.function_call_arguments.done",
+                {
+                    "type": "response.function_call_arguments.done",
+                    "item_id": "fc1",
+                    "arguments": _ESCAPED_ARGS,
+                },
+            ),
+            (
+                "response.output_item.done",
+                {
+                    "type": "response.output_item.done",
+                    "item": {**item, "arguments": _ESCAPED_ARGS},
+                },
+            ),
+            (
+                "response.completed",
+                {
+                    "type": "response.completed",
+                    "response": {"output": [{**item, "arguments": _ESCAPED_ARGS}]},
+                },
+            ),
+        ]
+    )
+    async with _client(app) as client:
+        resp = await client.post("/v1/responses", json={**_RESPONSES_REQUEST, "stream": True})
+
+    events = {e["type"]: e for e in _parse_stream(resp.text)}
+    fragments = "".join(
+        e["delta"]
+        for e in _parse_stream(resp.text)
+        if e["type"] == "response.function_call_arguments.delta"
+    )
+    assert json.loads(fragments) == _ESCAPED_WANT
+    done = events["response.function_call_arguments.done"]["arguments"]
+    assert json.loads(done) == _ESCAPED_WANT
+    # Codex takes its tool call from this item, not from the deltas.
+    assert json.loads(events["response.output_item.done"]["item"]["arguments"]) == _ESCAPED_WANT
+    completed = events["response.completed"]["response"]["output"][0]["arguments"]
+    assert json.loads(completed) == _ESCAPED_WANT
+
+
+@pytest.mark.asyncio
+async def test_anthropic_streamed_tool_json_restores_a_json_escaped_placeholder(gateway_app):
+    app, upstream = gateway_app
+    upstream.set_sse(
+        [
+            (
+                "content_block_start",
+                {
+                    "type": "content_block_start",
+                    "index": 0,
+                    "content_block": {"type": "tool_use", "id": "t1", "name": "send", "input": {}},
+                },
+            ),
+            *[
+                (
+                    "content_block_delta",
+                    {
+                        "type": "content_block_delta",
+                        "index": 0,
+                        "delta": {"type": "input_json_delta", "partial_json": part},
+                    },
+                )
+                for part in ('{"name": "\\u003', 'cPERSON_PVT_1\\u003e", "cc": []}')
+            ],
+            ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+            ("message_stop", {"type": "message_stop"}),
+        ]
+    )
+    async with _client(app) as client:
+        resp = await client.post("/v1/messages", json={**_ANTHROPIC_REQUEST, "stream": True})
+
+    partial = "".join(
+        e["delta"]["partial_json"]
+        for e in _parse_stream(resp.text)
+        if e["type"] == "content_block_delta"
+    )
+    assert json.loads(partial) == _ESCAPED_WANT

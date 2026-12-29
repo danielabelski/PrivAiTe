@@ -1824,3 +1824,28 @@ def test_a_preset_the_installed_privaite_predates_names_the_upgrade():
 
     with pytest.raises(RuntimeError, match="upgrade privaite"):
         module._require_preset(OldConfig, "ultrafast")
+
+
+@pytest.mark.asyncio
+async def test_streaming_restores_a_json_escaped_placeholder_in_arguments():
+    gr = _guardrail()
+    data = {"metadata": {"privaite_map": dict(_SPECIALS_MAP)}}
+
+    def _chunk(args, finish=None):
+        call = types.SimpleNamespace(index=0, function=types.SimpleNamespace(arguments=args))
+        return _choice_chunk(_bare_delta(tool_calls=[call]), finish)
+
+    # one fragment boundary falls inside each escape
+    async def _source():
+        yield _chunk('{"to": "\\u00')
+        yield _chunk("3cLOCATION_PVT_1\\u003")
+        yield _chunk('e", "urgent": true}', finish="stop")
+
+    out = ""
+    async for chunk in gr.async_post_call_streaming_iterator_hook(None, _source(), data):
+        for choice in chunk.choices:
+            for tc in choice.delta.tool_calls or []:
+                if tc.function and tc.function.arguments:
+                    out += tc.function.arguments
+
+    assert json.loads(out) == {"to": _SPECIALS_ORIGINAL, "urgent": True}

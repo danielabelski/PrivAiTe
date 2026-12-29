@@ -185,7 +185,10 @@ gate) is NOT automatically true here. Check both.
   flush at channel end and at `[DONE]` so held-back text is never dropped, and
   `json_escaped_mapping` on JSON-fragment channels (streamed tool arguments) so
   the spliced original stays a valid piece of the JSON string literal it lands
-  in. Upstream framing (event names, comments, `[DONE]`) is preserved verbatim.
+  in. A buffer on that mapping also recognises a placeholder written with JSON
+  escapes (`\u003cPERSON_1\u003e`, as Go encoders such as Ollama's do) and relays
+  the rest in the provider's own spelling; a text channel never reads an escape.
+  Upstream framing (event names, comments, `[DONE]`) is preserved verbatim.
 - **Relay (`gateway/relay.py`)**: `accept-encoding` is never forwarded (the
   proxy must be able to decode what comes back), duplicate header names are
   relayed verbatim as a list of pairs, an upstream timeout maps to 504 and a

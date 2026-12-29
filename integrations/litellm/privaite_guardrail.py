@@ -223,13 +223,6 @@ class _StreamRestorer:
                 yield _drain_chunk(template, key, remaining)
 
 
-def _json_escape(value: str) -> str:
-    """The JSON string-literal encoding of value, without the surrounding
-    quotes: what a restored original must look like when spliced into streamed
-    argument fragments. Mirrors privaite.streaming.buffer.json_escape."""
-    return json.dumps(value, ensure_ascii=False)[1:-1]
-
-
 async def _restore_json_tree(engine: Any, value: Any, mapping: Any) -> Any:
     """Restore every string leaf of a parsed JSON document (keys are not
     rewritten, mirroring the core engine's walker)."""
@@ -815,18 +808,17 @@ class PrivaiteGuardrail(CustomGuardrail):
             return
 
         from privaite.pii.mapping import PIIMapping
-        from privaite.streaming.buffer import StreamingDeAnonymizer
+        from privaite.streaming.buffer import StreamingDeAnonymizer, json_escaped_mapping
 
         mapping = PIIMapping()
+        for fake, original in fakes.items():
+            mapping.add(original, fake, "PII")
         # Second mapping for the argument channels: their fragments are JSON
         # source text, so the original has to arrive JSON-escaped or the
         # client's parse of the reassembled arguments fails on a quote, a
-        # backslash or a newline. (Placeholders need no escaping, so the fakes
-        # are the same on both sides.)
-        json_mapping = PIIMapping()
-        for fake, original in fakes.items():
-            mapping.add(original, fake, "PII")
-            json_mapping.add(_json_escape(original), fake, "PII")
+        # backslash or a newline. The core builds it: its type also tells the
+        # buffer to recognise a placeholder written as \u003cPERSON_1\u003e.
+        json_mapping = json_escaped_mapping(mapping)
 
         restorer = _StreamRestorer(mapping, json_mapping, StreamingDeAnonymizer)
         async for chunk in response:
