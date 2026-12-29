@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 - Two proxies that start for the first time at the same moment on one empty state folder
   no longer race to create the key and the database; one of them used to exit.
+- The `onnx` preset looks up its tokenizer in `pii.detectors.onnx.cache_dir` too, so an offline
+  host with a custom cache starts (from the original project,
+  [#57](https://github.com/crp4222/PrivAiTe/pull/57)).
 
 ### Documentation
 - OpenCode setup in `docs/gateway.md`, and the setup comic in both READMEs.
