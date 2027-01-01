@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Chat Completions preserves known reasoning control values, keeps operator overrides,
+  and lets LiteLLM handle `reasoning_effort` and drop unsupported `thinking` when configured.
+
 ## [0.13.2] - 2027-01-01
 
 ### Fixed
