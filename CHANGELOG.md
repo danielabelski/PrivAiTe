@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.13.2] - 2027-01-01
+
+### Fixed
+- Chat Completions no longer rejects Pi/OpenRouter `reasoning` settings or strips
+  `reasoning_effort` or `thinking` on the way to a pinned OpenAI-compatible
+  router such as 9Router. Options are scrubbed for PII, then forwarded without
+  a model-specific list of effort levels. The native Anthropic Messages and
+  OpenAI Responses gateways continue to relay their reasoning controls.
+
 ## [0.13.1] - 2026-12-30
 
 ### Fixed

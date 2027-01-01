@@ -40,6 +40,8 @@ NOT scanned (know your surface): `messages[].name`, top-level fields like `user`
 
 Forwarded at all (since 0.7.3): the OpenAI parameters of each endpoint. Any other field is refused with a 400 `unsupported_parameter` before anything is scanned or sent, `api_base` and `extra_body` included (a field sent as `null` is dropped instead). An operator allows a provider-specific field with [`forward_params`](configuration.md#request-parameters).
 
+Chat Completions accepts `reasoning` (for example `{"reasoning": {"effort": "low"}}`), `reasoning_effort` and `thinking` without a `forward_params` entry or a model-specific list of values. Their values are scanned for PII. For a pinned OpenAI-compatible `api_base` such as 9Router, the proxy forwards the scrubbed options without LiteLLM's model-specific validation for those fields. Other LiteLLM adapters can translate or validate options for their provider. The native gateways relay Responses `reasoning` and Anthropic `thinking` and `output_config` without translating them.
+
 On the way back, the original values are restored in `message.content`, the reasoning trace, `message.refusal`, the audio `transcript`, and in returned `tool_calls` (including the legacy `function_call`), in both non-streaming and streaming responses. Set `pii.passthrough.tool_calls: true` to forward tool-call arguments unchanged.
 
 ## Health and readiness

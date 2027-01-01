@@ -122,7 +122,8 @@ async def test_a_client_api_base_is_refused_and_the_key_never_leaves(other_serve
 
 
 @pytest.mark.asyncio
-async def test_extra_body_cannot_replace_the_anonymized_messages(capture):
+@pytest.mark.parametrize("options", [{}, {"reasoning": {"effort": "provider-defined"}}])
+async def test_extra_body_cannot_replace_the_anonymized_messages(capture, options):
     app = _make_app(_provider("m", capture.base_url))
     resp = await _post(
         app,
@@ -131,6 +132,7 @@ async def test_extra_body_cannot_replace_the_anonymized_messages(capture):
             "model": "m",
             "messages": [{"role": "user", "content": "hi"}],
             "extra_body": {"messages": [{"role": "user", "content": f"mail {EMAIL}"}]},
+            **options,
         },
     )
     _assert_refused(resp, "extra_body")

@@ -110,14 +110,41 @@ class Capture:
                 # Echo the first user message back, so whatever the proxy put on
                 # the wire is what comes back and the restore path is exercised
                 # for real rather than assumed.
+                payload: dict[str, Any] = {}
                 try:
+                    payload = json.loads(text)
                     echoed = next(
                         m.get("content") or ""
-                        for m in json.loads(text)["messages"]
+                        for m in payload["messages"]
                         if m.get("role") == "user"
                     )
                 except Exception:
                     echoed = ""
+                if (
+                    isinstance(payload, dict)
+                    and payload.get("stream")
+                    and self.path.endswith("/chat/completions")
+                ):
+                    chunk = {
+                        "id": "chatcmpl-verify",
+                        "object": "chat.completion.chunk",
+                        "created": 0,
+                        "model": "verify",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {"role": "assistant", "content": echoed},
+                                "finish_reason": None,
+                            }
+                        ],
+                    }
+                    end = {**chunk, "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+                    self.send_response(200)
+                    self.send_header("content-type", "text/event-stream")
+                    self.end_headers()
+                    frames = [json.dumps(chunk), json.dumps(end), "[DONE]"]
+                    self.wfile.write("".join(f"data: {frame}\n\n" for frame in frames).encode())
+                    return
                 body = json.dumps(
                     {
                         "id": "chatcmpl-verify",

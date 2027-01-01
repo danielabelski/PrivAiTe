@@ -56,12 +56,12 @@ ADMIN_EMAIL=<EMAIL_ADDRESS_PVT_1>
 
 **Не смешивайте два проекта.** `pip install privaite`, `ghcr.io/crp4222/privaite`, `crp4222/privaite` на Docker Hub и страница в каталоге Open WebUI — это оригинал, без этих изменений. Форка нет ни на PyPI, ни на Docker Hub. С версии 0.9.0 нумерация у форка своя, поэтому одинаковый номер в двух проектах не означает одинаковый код. О проблемах форка пишите в [его Issues](https://github.com/danielabelski/PrivAiTe/issues).
 
-**Теги образа:** `0.13.1` и `latest` — релизы для amd64 и arm64; `main` — последний коммит, только amd64. В них схема по умолчанию с двумя путями. Те же теги с `-full` (`0.13.1-full`, `latest-full`) содержат ещё и модели [других пресетов](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#другие-пресеты): те запускаются только из образа `-full`.
+**Теги образа:** `0.13.2` и `latest` — релизы для amd64 и arm64; `main` — последний коммит, только amd64. В них схема по умолчанию с двумя путями. Те же теги с `-full` (`0.13.2-full`, `latest-full`) содержат ещё и модели [других пресетов](https://github.com/danielabelski/PrivAiTe/blob/main/README.ru.md#другие-пресеты): те запускаются только из образа `-full`.
 
 ## Посмотреть в работе одной командой, без API-ключа
 
 ```bash
-docker run --rm ghcr.io/danielabelski/privaite:0.13.1 python -m privaite verify
+docker run --rm ghcr.io/danielabelski/privaite:0.13.2 python -m privaite verify
 ```
 
 ```text
@@ -79,15 +79,15 @@ RESULT: PASSED, every planted value was replaced before the request left.
 
 **Docker:** модель распознавания встроена в образ, поэтому он работает офлайн. `PRIVAITE_API_KEYS` — ключ, который ваш клиент отправляет в PrivAiTe (любое значение); `OPENAI_API_KEY` — ваш настоящий ключ провайдера, он остаётся в контейнере.
 ```bash
-docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.13.1
+docker run -d -p 8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... ghcr.io/danielabelski/privaite:0.13.2
 ```
 
 Контейнер готов, когда `http://localhost:8400/ready` отвечает 200. В томе `privaite-state` лежат ключ и всё выученное: с ним они переживут обновление контейнера. Нужно около 1,5 ГБ памяти.
 
 **pip** (Python 3.11–3.13): тот же прокси с тем же конфигом из поставки, он пересылает в OpenAI имя любой модели.
 ```bash
-python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.13.1.tar.gz"
-curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.13.1/config/privaite.openai.yaml
+python -m pip install "privaite @ https://github.com/danielabelski/PrivAiTe/archive/refs/tags/v0.13.2.tar.gz"
+curl -fsSLO https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.13.2/config/privaite.openai.yaml
 OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config privaite.openai.yaml
 ```
 
@@ -108,8 +108,8 @@ OPENAI_API_KEY=sk-... PRIVAITE_API_KEYS=change-me python -m privaite --config pr
 
 Например, `onnx` в Docker:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.13.1/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
-docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.13.1-full
+curl -fsSL https://raw.githubusercontent.com/danielabelski/PrivAiTe/v0.13.2/config/privaite.openai.yaml | sed 's/preset: "adaptive"/preset: "onnx"/' > privaite.yaml
+docker run -d -p 8400:8400 -e PRIVAITE_API_KEYS=change-me -e OPENAI_API_KEY=sk-... -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.13.2-full
 ```
 
 Через pip возьмите тот же `privaite.yaml`, скачайте нужные ему модели spaCy и запустите:
@@ -136,7 +136,7 @@ gateway:
 
 Запустите контейнер только на localhost, затем выполните `ANTHROPIC_BASE_URL=http://localhost:8400 claude` (PowerShell: `$env:ANTHROPIC_BASE_URL="http://localhost:8400"; claude`):
 ```bash
-docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.13.1
+docker run -d -p 127.0.0.1:8400:8400 -v privaite-state:/state -e PRIVAITE_API_KEYS=change-me -v "$PWD/privaite.yaml:/app/config/privaite.yaml:ro" ghcr.io/danielabelski/privaite:0.13.2
 ```
 
 OpenCode работает с API-ключами: [его настройка](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md#opencode). Поддержка Codex в бете; настройка, сканируемая поверхность и ограничения — в [docs/gateway.md](https://github.com/danielabelski/PrivAiTe/blob/main/docs/gateway.md). В перехвате реальных сессий на репозитории с 24 подложенными значениями Claude Code при прямой работе отправил провайдеру 24 из 24, а Codex — 20 из 24. Через шлюз с пресетом `onnx` на маленьком примере не дошло ни одного, на большой сессии дошли 2 из 24; пресет по умолчанию, `adaptive`, там не измеряли: [замер](https://github.com/danielabelski/PrivAiTe/blob/main/docs/agent-leak-measurement.md).

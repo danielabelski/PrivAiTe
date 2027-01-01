@@ -56,6 +56,36 @@ def _anthropic_body() -> dict:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("path", "payload", "options"),
+    [
+        (
+            "/v1/messages",
+            {"messages": [{"role": "user", "content": "hello"}]},
+            {"thinking": {"type": "enabled", "budget_tokens": 2048}},
+        ),
+        (
+            "/v1/messages",
+            {"messages": [{"role": "user", "content": "hello"}]},
+            {"thinking": {"type": "adaptive"}, "output_config": {"effort": "provider-defined"}},
+        ),
+        (
+            "/v1/responses",
+            {"input": "hello"},
+            {"reasoning": {"effort": "provider-defined", "summary": "provider-defined"}},
+        ),
+    ],
+)
+async def test_gateway_forwards_native_reasoning_options(gateway_app, path, payload, options):
+    app, upstream = gateway_app
+    async with _client(app) as client:
+        response = await client.post(path, json={"model": "test", **payload, **options})
+    assert response.status_code == 200
+    sent = upstream.sent_json()
+    assert {key: sent[key] for key in options} == options
+
+
+@pytest.mark.asyncio
 async def test_anthropic_request_scrubbed_system_tools_thinking_untouched(gateway_app):
     app, upstream = gateway_app
     body = _anthropic_body()

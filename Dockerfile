@@ -1,6 +1,6 @@
 # Digest-pinned base image, refreshed by hand at every release (Debian security
 # fixes): docker buildx imagetools inspect python:3.13-slim, then move the date.
-# Base image checked on 2026-12-28
+# Base image checked on 2027-01-01
 FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
